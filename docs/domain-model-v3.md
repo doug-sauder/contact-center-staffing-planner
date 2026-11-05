@@ -518,7 +518,6 @@ In this model, there is only one Contact Center.
 
 **Notes**:
 
-- In the MVP, there is only one Contact Center and one Queue.
 - The Contact Center maintains a complete list of Agents, including Agents that have not
   logged in or joined a Queue.
 
@@ -573,7 +572,7 @@ Activity State:
 
 **Notes**:
 
-- In the MVP, an Agent can join only one Queue.
+- //In the MVP, an Agent can join only one Queue.//
 - An Agent must leave all Queues before he can log out.
 - An Agent handles at most one Call at a time. The Contact Center routes a Call only to
   an Agent whose *activityState* is *Ready* and who has joined the Call’s Queue. Such an
@@ -626,8 +625,7 @@ Rules:
 - **AGT-3. Going Not Ready.** A *Ready* Agent can go *Not Ready* at once. An Agent who
   is *Alerting*, *Busy*, or in *Wrap-up* must finish the Call-related activity first:
   when Wrap-up ends, the Agent goes *Not Ready* instead of *Ready*, even if Calls are
-  waiting. A request to go *Not Ready* never interrupts a Call. In the MVP, the only
-  reason an Agent goes *Not Ready* is a scheduled break (6.2).
+  waiting. A request to go *Not Ready* never interrupts a Call.
 - **AGT-4. Leaving a Queue never disturbs a Call in hand.** An Agent can leave a Queue
   at any time. Leaving stops the Contact Center from routing more Calls from that Queue
   to the Agent. A Call the Agent is already handling stays with the Agent (the Call’s
@@ -954,7 +952,7 @@ Replication:
   per-Queue metrics.
 - *capacity* - The maximum number of Calls that can wait in the Queue: a non-negative
   integer or unlimited. Zero and unlimited are needed for validation against queueing
-  theory (see 2.2 and 5.3.1).
+  theory (section 10).
 - *alertTimeDistribution* - The probability distribution from which the Alert Time of
   each Call routed from this Queue is sampled.
 - *talkTimeDistribution* - The probability distribution from which the Talk Time of
@@ -974,11 +972,7 @@ Attributes that change during a Replication:
 
 - A Call leaves the Queue when the Contact Center routes it to an Agent (CC Routed Call),
   not when the Agent answers. An *Alerting* Call is therefore not in the Queue’s *calls*
-  and does not count toward *capacity* or Queue Length (see 5.3.1).
-- In the MVP, Alert Time, Talk Time, and Wrap-up Time are sampled independently of each
-  other, of the Caller’s *patience*, and of the Agent who answers the Call. The model
-  must not rule out adding a correlation between Talk Time and Wrap-up Time later (for
-  example, a correlation parameter on the Queue).
+  and does not count toward *capacity* or Queue Length (see 6.1).
 - The Agent answers an Alerting Call (Agent Answered Call) when its sampled Alert Time
   has elapsed after the *alertedAt*.
 - The Caller releases a Connected Call (Caller Released Call) when its sampled Talk Time
@@ -988,8 +982,6 @@ Attributes that change during a Replication:
   has elapsed after the *releasedAt*.
 
 ## 6. Policies
-
-(Queueing, Staffing, shift end, closing, and drain)
 
 #### 6.1. Queueing Policy
 
@@ -1108,9 +1100,6 @@ and its checks (IMPL-002 to IMPL-004).
   an Erlang-based staffing curve, does not say which Agents leave or when, so it is not
   a Scenario parameter. A client, such as the staffing planner, converts a count into
   Agent schedules before it submits the Scenario (see 1.2).
-- Breaks are fixed in the Scenario in the MVP. Adjusting them during a Replication is
-  deferred (Section 11). A later version could distinguish mandatory breaks from
-  discretionary ones.
 - An Agent whose shift ends before closing leaves even if Calls are waiting. The
   Scenario is responsible for scheduling enough Agents (see Section 11).
 
@@ -1133,12 +1122,17 @@ How a Scenario is encoded or submitted is an interface concern (1.2).
 | *intervalCount* | The number of Intervals in the open period. |
 
 The *scheduledClosing* is the *scheduledOpening* plus *intervalCount* ×
-*intervalLength*. No Calls arrive after it. The simulation then continues through the
-drain (Section 8), so the end of a Replication is not a parameter.
+*intervalLength*. No Calls arrive after it.
 
 The *intervalLength* is a parameter, not only a reporting choice, because the arrival
-rate is constant within an Interval (6.2). Daylight-saving changes are out of scope for
-the MVP: Simulation Time runs continuously, with no adjustment for them.
+rate is constant within an Interval (6.2).
+
+**Notes:**
+
+- The point in Simulation Time when a Replication ends can vary, due to the need to
+  drain the queue (section 6.2) after *scheduledClosing*.
+- Daylight-saving changes are out of scope: Simulation Time runs continuously, with no
+  adjustment for them.
 
 ### 8.2. Demand
 
@@ -1151,9 +1145,6 @@ Interval *i*, the rate is *callVolume*[*i*] / *intervalLength*. The value is an
 expected count, so the observed Call Volume (an output, 2.1) varies between
 Replications. Expressing input as a count per Interval makes it directly comparable to
 the Call Volume that live contact centers report.
-
-The Poisson process is a model rule, not a parameter, because the MVP supports no other
-arrival process.
 
 ### 8.3. Caller Behavior
 
@@ -1170,29 +1161,32 @@ multiple Queues.
 | Parameter | Meaning |
 |---|---|
 | *identity* | The Queue’s unique identifier. |
-| *capacity* | A whole number (zero or more) or unlimited (5.3.1). |
+| *capacity* | A whole number (zero or more) or unlimited (sections 5.2.2 and 10). |
 | *alertTimeDistribution* | The distribution of Alert Time. |
 | *talkTimeDistribution* | The distribution of Talk Time. |
 | *wrapUpTimeDistribution* | The distribution of Wrap-up Time. |
-
-The MVP has one Queue (Section 8). A Talk Time / Wrap-up Time correlation is not in the
-MVP, where they are independent (3.2.2).
-
-In the MVP, every distribution in 6.3 and 6.4 is constant for the whole day. Values
-that vary by Interval are deferred (Section 8).
 
 ### 8.5. Agents
 
 | Parameter | Meaning |
 |---|---|
-| *identity* | The Agent’s unique identifier. It also sets the order of simultaneous Agent Events (5.4). |
-| *queues* | The Queues the Agent joins at login. In the MVP, the one Queue. |
+| *identity* | The Agent’s unique identifier. It also sets the order of simultaneous Agent Events ([reference needed]). |
+| *queues* | The Queues the Agent joins at login. |
 | *scheduledShiftStart* | When the Agent’s shift starts. It is not earlier than the *scheduledOpening*. |
-| *scheduledShiftEnd* | When the Agent’s shift ends. It is later than the *scheduledShiftStart* and not later than the *scheduledClosing*. A value equal to the *scheduledClosing* means the Agent stays joined until the Queue is empty (5.3.2, Section 8). |
-| *breaks* | A list of breaks. The list may be empty. Each break has a *scheduledStart*, a *duration*, and an *earlyStartAllowance* (zero or more; zero means the break never starts early). The *scheduledStart* and *duration* lie within the shift, breaks do not overlap, and *scheduledStart* minus *earlyStartAllowance* is not before the *scheduledShiftStart*. The Agent may start the break later than *scheduledStart* (5.3.2). |
+| *scheduledShiftEnd* | When the Agent’s shift ends. It is later than the *scheduledShiftStart* and not later than the *scheduledClosing*. (See Note 1) |
+| *breaks* | A list of breaks. The list may be empty.<br/>Each break has a *scheduledStart*, a *duration*, and an *earlyStartAllowance* (See Note 2) |
 
-The Scenario lists every Agent in the Contact Center’s *agents* (3.1.2). The Staffing
-Policy turns these values into Agent Events (5.3.2).
+**Notes:**
+
+1. If *scheduledShiftEnd* is the same as *scheduledClosing*, the Agent stays joined until
+   the Queue is empty (6.2).
+2. The *scheduledStart* and *duration* lie within the shift, breaks do not overlap, and
+   *scheduledStart* minus *earlyStartAllowance* is not before the *scheduledShiftStart*.
+   The Agent may start the break later than *scheduledStart* (6.2). If
+   *earlyStartAllowance* is zero, the break may not start early.
+
+The Scenario lists every Agent in the Contact Center’s *agents* (5.1.2). The Staffing
+Policy turns these values into Agent Events (6.2).
 
 ### 8.6. Distributions
 
@@ -1203,16 +1197,20 @@ families:
 |---|---|---|
 | Constant | the value (zero or more) | all |
 | Exponential | the mean | all |
-| Lognormal | the mean and the standard deviation | all |
+| Lognormal | the mean and the standard deviation (See Note 1) | all |
 | Unlimited | none | *patience* only |
 
-Lognormal is described by its mean and standard deviation, not by the parameters of the
-underlying normal distribution, so its values can be compared directly with measured
-AHT. These families cover the validation runs in Section 8: constant zero for Alert
+**Notes:**
+
+1. Lognormal is described by its mean and standard deviation, not by the parameters of
+   the underlying normal distribution, so its values can be compared directly with
+   measured AHT.
+
+These families cover the validation runs in Section 8: constant zero for Alert
 Time and Wrap-up Time, exponential for Talk Time and *patience*, and unlimited
 *patience*. Other families are added only when a need comes up.
 
-### 8.7. Not Part of the Scenario
+### 8.7. //Not Part of the Scenario//
 
 These values are needed to execute or measure a simulation, but they do not change what
 happens in a Replication, so they are not Scenario parameters:
@@ -1596,6 +1594,21 @@ runs until the *answeredAt*; the two agree only when Alert Time is zero.
 - **Erlang A** - An extension of Erlang C that adds abandonment, assuming exponentially
   distributed Caller patience (M/M/N+M).
 
-## 11. Assumptions and Deferred Features
+## 11. Minimum Viable Product
+
+There is only one Queue. (Therefore, an Agent joins only one Queue.)
+
+An Agent goes *Not Ready* only for a scheduled break (6.2).
+
+Alert Time, Talk Time, and Wrap-up Time are sampled independently of each
+other, of the Caller’s *patience*, and of the Agent who answers the Call.
+
+All breaks are mandatory. The model does not support discretionary breaks.
+
+The simulation supports only the Poisson arrival process for Calls.
+
+The parameters *patienceDistribution* (8.3), *alertTimeDistribution*,
+*talkTimeDistribution*, and *wrapUpTimeDistribution* (8.4) are constant for the whole
+day and do not vary by interval.
 
 ## 12. Open Questions
