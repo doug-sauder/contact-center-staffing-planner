@@ -252,9 +252,7 @@ Metrics:
   experiments. Note: How randomness is shared across Scenarios is a design concern (see
   1.2).
 - **Event History** - The record of one Replication: every Event that occurred, the
-  Simulation Time at which it occurred, and the Entities it involved. The simulation produces it from a Scenario
-  and the execution settings (8.7), and it is the simulation’s only output. Every Metric
-  is computed from the Event History and the Scenario, and nothing else (Section 9).
+  Simulation Time at which it occurred, and the Entities it involved.
 
 ## 3. Simulation Framework
 
@@ -491,7 +489,7 @@ Call.
 - *identity* - A unique identifier for the Caller. This value may be recorded in log
   messages or simulation output.
 - *patience* - How long the Caller will wait in the Queue before releasing the Call. It
-  is measured from the *arrivedAt* (see 5.2.1). *patience* can be unlimited,
+  is measured from the *arrivedAt* (see 5.2.1.2). *patience* can be unlimited,
   meaning the Caller never abandons the Call.
 
 **Notes**
@@ -500,7 +498,7 @@ Call.
   (Caller Released Call, *disposition* *Abandoned*) when *patience* has elapsed after the
   *arrivedAt*, unless the Call is routed first. A Call that is routed or
   Blocked on arrival never uses *patience*, so the model sets it only when the Call is
-  queued (see 5.2).
+  queued (see 5.2.1.3).
 - A Caller cannot release an *Alerting* Call. This is mainly a simplifying assumption.
   We assume that while the Call is *Alerting*, the Caller hears ringback, announcement, or other
   treatment that indicates (to the Caller) that his Call will be answered shortly.
@@ -794,7 +792,7 @@ The Call's *state* can assume one of the following values:
   announcement or busy tone) to the Caller, who then releases the Call. We consider the
   time between the Contact Center blocking the Call and the Caller releasing the call to
   be out of scope for metrics; therefore, we intentionally model the treatment time to
-  be zero (see 5.2).
+  be zero (see 5.2.1.3).
 
 ##### 5.2.1.3. State Transitions
 
@@ -847,14 +845,14 @@ Call State Transitions:
   elapsed after the *arrivedAt* (see 5.1.1).
 - The last row is a self-transition on the final state. The Call’s *state* no longer
   changes after *Released*, but its record is not complete until the Agent finishes
-  Wrap-up (see 5.2.1). The diagram omits this transition.
+  Wrap-up (see 5.2.1.2). The diagram omits this transition.
 - *Blocked* lasts zero time: Caller Released Call follows CC Blocked Call immediately,
   so a Blocked Call’s *releasedAt* equals its *arrivedAt*. A real Contact
   Center may play an announcement before disconnecting, but that time does not matter
   here. A Blocked Call does not occupy the Queue or an Agent, and every metric counts it
   by its *arrivedAt*, so a non-zero time would change no result (see Section 9).
 - *Initial* lasts zero time, because the model assumes the Contact Center processes
-  new Calls instantly (see *arrivedAt* in 5.2.1).
+  new Calls instantly (see *arrivedAt* in 5.2.1.2).
 - There is no *Alerting* to *Released* transition, because a Caller cannot release an
   *Alerting* Call (see 5.1.1).
 
@@ -977,7 +975,7 @@ Attributes that change during a Replication:
 
 ## 6. Policies
 
-#### 6.1. Queueing Policy
+### 6.1. Queueing Policy
 
 The Queueing Policy decides what happens to a Call on arrival, which Agent gets a Call
 (when more than one Agent is available), and which waiting Call an Agent gets (when
@@ -1012,7 +1010,7 @@ there is more than one waiting Call).
   change per-Agent metrics (Occupancy, Utilization), because it spreads Calls evenly
   across Agents.
 
-#### 6.2. Staffing Policy
+### 6.2. Staffing Policy
 
 The Staffing Policy decides when each Agent works and is available. A Scenario defines a
 schedule for each Agent (8.5), which the Staffing Policy implements. Each Agent has one
@@ -1064,7 +1062,8 @@ These rules govern when the Agent is released:
   *Ready* or *Not Ready*. An Agent on a break has the break cut short. An Agent who is
   *Alerting*, *Busy*, or in *Wrap-up* stops receiving new Calls at once, finishes the
   Call, and then logs out. Calls may still be waiting; the Scenario is responsible for
-  the staffing.
+  the staffing. (The termination rule in 8.5, Note 3, keeps such Calls from waiting
+  forever.)
 - **STF-8. A shift that ends at closing keeps the Agent until the Queue is empty.**
   (The *scheduledShiftEnd* equals the *scheduledClosing*.) The Agent stays joined to the
   Queue, so the planned staffing at closing is not reduced, and a break in progress runs
@@ -1074,8 +1073,9 @@ These rules govern when the Agent is released:
   short.
 - **STF-9. Calls waiting at closing keep Agents working.** If Calls are waiting when an
   Agent finishes Wrap-up or a break, the Agent goes *Ready* and is routed the next Call.
-  After closing no Calls arrive, so the Queue only shrinks and every such Agent is
-  eventually released.
+  After closing no Calls arrive, so the Queue only shrinks. A Scenario that obeys the
+  termination rule (8.5, Note 3) therefore always drains, and every Agent still working
+  is eventually released.
 - **STF-10. Overtime counts as logged-in time.** The time between Shift Ended and
   Agent Logged Out is the Agent’s overtime, and it counts as logged-in time for
   Utilization.
@@ -1092,7 +1092,80 @@ Agent at closing is released at once.
 
 ## 7. Event Ordering
 
-(simultaneous and stale Events)
+Several Events can fall at the same instant of Simulation Time. Many do, because the
+model has zero-length activities (for example, a zero Alert Time) and because the
+Staffing Policy schedules Events on the same minute as Calls arrive. The order in which
+they are processed changes what happens, so the model fixes it. The rules below are
+model rules (8.7): they have one option and are not Parameters.
+
+### 7.1. Processing Order
+
+- **ORD-1. One at a time, in a recorded order.** The simulator processes Events one at
+  a time. The Event History records them in processing order, and each Event carries a
+  *sequence number* that is unique within the Replication and increases with
+  processing order. Events at the same instant are therefore always distinguishable
+  and ordered, so a query can reconstruct the order.
+- **ORD-2. Classes decide the order.** Events pending at the same instant are processed
+  by class, lowest number first. A new Event that falls at the current instant, such
+  as the Agent Answered Call that follows a zero-length Alert Time, joins the pending
+  Events and is processed in its class order. When it belongs to a lower-numbered class
+  than the Event just processed, it comes next.
+
+  | Class | Events | Why here |
+  |---|---|---|
+  | 1 | Caller Released Call (end of Talk Time) | A Call that ends now frees its Agent before anything else uses the Agent. |
+  | 2 | Agent Answered Call | The end of Alert Time. |
+  | 3 | Agent Completed Wrap-Up | The Agent comes out of the Call. |
+  | 4 | Staffing Events, in this order: Agent Became Ready (end of a break); Agent Logged In and Agent Joined Queue (start of shift); Agent Became Not Ready or Agent Requested Not Ready (a break becomes due); Shift Ended and the release of the Agent that follows it | The schedule takes effect after the Agents’ Call activity at this instant is settled, and before any waiting Call is routed. |
+  | 5 | Routing (see ORD-3) | Calls that are waiting meet the Agents that are available. |
+  | 6 | Caller Released Call by abandonment (*patience* elapsed) | A Caller who could be routed at this instant is routed instead of abandoning. |
+  | 7 | CC Received Call and what follows it (CC Routed Call, CC Queued Call, or CC Blocked Call) | A new Call goes behind everything else that happens at this instant. |
+
+- **ORD-3. Routing waits until the instant has settled.** Becoming available does not
+  route a Call at once. An Agent becomes available by entering *Ready* while joined to
+  the Queue, and the Contact Center looks for a pairing as a Class 5 step. It pairs
+  waiting Calls with available Agents by the Queueing Policy (6.1): the longest-waiting
+  Call first, to the Agent who has been *Ready* longest. It repeats until no Call or no
+  available Agent is left. This has two effects:
+  - An Agent is not offered a Call in the gap between two Events that belong together.
+    For example, an Agent whose Agent Joined Queue and break falling due coincide
+    never becomes available: Agent Became Not Ready follows Agent Joined Queue with
+    no CC Routed Call between. For the same reason, an Agent whose Wrap-up ends at the
+    instant the break falls due goes on the break (STF-2) rather than taking a waiting
+    Call.
+  - A waiting Call that could be routed at this instant is routed before its Caller can
+    abandon (Class 6).
+  A CC Received Call is the exception. It is routed or queued as soon as it is
+  processed, with the Agents available at that point (6.1).
+- **ORD-4. Ties within a class.** Two Events in the same class at the same instant are
+  processed by Agent *identity* (ascending) when they are Agent Events, and otherwise
+  by the order in which the Calls arrived (the Call’s position in the CC Received Call
+  sequence). When two Agents have been *Ready* for exactly the same time, the Agent with
+  the lower *identity* is chosen (6.1). The tiebreaks use identity and arrival order,
+  never a random draw, so SIM-1 holds.
+- **ORD-5. Closing is not an arrival.** Calls arrive in the half-open window from
+  *scheduledOpening* up to, but not including, *scheduledClosing* (8.1). An Agent
+  whose *scheduledShiftEnd* is at an instant has left (STF-7) or is finishing the Call
+  in hand (STF-8) before any Call arrives at that instant. An Agent whose shift starts
+  at an instant is available to a Call that arrives at that instant (Class 4 before
+  Class 7).
+
+### 7.2. Stale Events
+
+A scheduled Event can be made void by something that happens first. The model does not
+record such an Event, because an Event in the Event History must mark a real change of
+State (Section 4).
+
+- **ORD-6. A void Event is cancelled, not recorded.** When a change of State removes
+  the condition an Event depends on, the pending Event is cancelled. The cases are:
+  - A Call’s abandonment, when the Call is routed first (it leaves the Queue; see
+    5.2.2).
+  - A break that has not started when the shift ends (STF-5), and a request to go *Not
+    Ready* that has not taken effect (AGT-7).
+  - The end of a break that the end of the shift cut short (STF-7 and STF-8).
+
+  A cancelled Event is not a failed Event. It leaves no trace in the Event History,
+  and it never affects Measurements.
 
 ## 8. Parameters
 
@@ -1172,6 +1245,15 @@ multiple Queues.
    *scheduledStart* minus *earlyStartAllowance* is not before the *scheduledShiftStart*.
    The Agent may start the break later than *scheduledStart* (6.2). If
    *earlyStartAllowance* is zero, the break may not start early.
+3. **Termination rule.** Every Replication must end. A Call can wait forever only if
+   its Caller never abandons (*patience* unlimited, 8.3) and no Agent will ever serve
+   it. A Scenario is therefore invalid unless, for each Queue whose
+   *patienceDistribution* can give unlimited *patience*, at least one Agent who joins
+   that Queue has a *scheduledShiftEnd* equal to *scheduledClosing*. Such an Agent stays
+   until the Queue is empty (STF-8), so the drain finishes. With bounded *patience*
+   every Caller eventually abandons, so the rule does not apply. The distributions of
+   Alert Time, Talk Time, and Wrap-up Time must also give finite values. The simulator
+   rejects an invalid Scenario before the first Replication runs.
 
 The Scenario lists every Agent in the Contact Center’s *agents* (5.1.2). The Staffing
 Policy turns these values into Agent Events (6.2).
@@ -1264,7 +1346,7 @@ Two constraints are not visible in the diagram:
 - There is exactly one Measurement for each combination of Replication, Metric, and Period.
 - All the Measurements in an Ensemble Summary share one Ensemble, one Metric, and one Period, and together these identify the Summary.
 
-**Undefined Measurements.** A Measurement is *undefined* when its Metric's denominator is zero (for example, ASA over a Period with no Completed Calls). An undefined Measurement is not zero, and it is not 100%. An Ensemble Summary uses only the defined Measurements and never imputes a value for an undefined one. Which statistics a Summary reports (for example, mean, standard deviation, confidence interval, count of defined Measurements) is a design concern (Section 1), not part of the model.
+**Undefined Measurements.** A Measurement is *undefined* when its Metric's denominator is zero (for example, ASA over a Period with no Completed Calls). An undefined Measurement is not zero, and it is not 100%. An Ensemble Summary uses only the defined Measurements and never imputes a value for an undefined one. Which statistics a Summary reports (for example, mean, standard deviation, confidence interval, count of defined Measurements) is a design concern (1.2), not part of the model.
 
 ### 9.2. Periods
 
@@ -1596,6 +1678,8 @@ other, of the Caller’s *patience*, and of the Agent who answers the Call.
 All breaks are mandatory. The model does not support discretionary breaks.
 
 The simulation supports only the Poisson arrival process for Calls.
+
+Per-Agent Occupancy and Utilization are not computed (9.3.2).
 
 The parameters *patienceDistribution* (8.3), *alertTimeDistribution*,
 *talkTimeDistribution*, and *wrapUpTimeDistribution* (8.4) are constant for the whole
