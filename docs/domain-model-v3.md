@@ -36,8 +36,9 @@ how the simulator is built.
   collection, aggregation, algorithms). What each metric means — which Calls or time
   periods it counts, and its numerator and denominator — is in scope (Section 9).
 - **Simulation engine mechanics** - Event scheduling, the simulation clock, random
-  number generation, seeding, and variance-reduction techniques such as common random
-  numbers.
+  number generation, how seeds are derived and used, and variance-reduction techniques
+  such as common random numbers. (That a seed makes a Replication repeatable and
+  Scenarios comparable is part of the model: see 3.3.)
 - **Interfaces** - UI, CLI, APIs, and input/output file formats.
 - **The staffing planner** - Using simulation results to recommend staffing levels or
   schedules. That belongs to a separate downstream specification.
@@ -292,7 +293,6 @@ classDiagram
     }
     class Ensemble {
         replicationCount
-        baseSeed
     }
     class Replication {
         index
@@ -331,7 +331,7 @@ Formal definitions are below:
   runs of one configuration that differ only in their random values.
 - **Experiment** - A set of Ensembles, one per Scenario, run together for comparison.
   For example, an Experiment may vary the number of Agents between 38 to 46 in steps of
-  2. Note: How randomness is shared across Scenarios is a design concern (see 1.2).
+  2. Scenarios in an Experiment are comparable (3.3).
 - **Event History** - The generated output of one Replication: every Event that
   occurred, including the Simulation Time at which it occurred and the Entities it involved. The simulation
   produces it from a Scenario and the execution settings (8.7). Every Metric can be
@@ -385,6 +385,24 @@ generates measurements, one set of measurements for each Replication. The summar
 processing calculates statistics across the sets of measurements to generate an Ensemble
 Summary.
 
+### 3.3. Repeatability and Comparability
+
+Each Replication has a random *seed* (8.7). Together with the Scenario, the seed
+determines every random value in the Replication.
+
+A planner uses the simulator to compare Scenarios, for example two Agent schedules for
+the same day. The comparison is meaningful only if a difference in results comes from a
+difference between the Scenarios, and not from different Calls arriving. Two rules follow.
+
+- **SIM-1. Repeatable.** A Scenario run with the same seed produces the same Event
+  History.
+- **SIM-2. Comparable.** Scenarios that have the same time frame and demand (8.1 and
+  8.2) have the same Call arrival times when run with the same seed, whatever their
+  other Parameters are. A change to Agent schedules, Queue settings, or distributions
+  never moves the arrival time of a Call.
+
+How the simulator achieves this is a design concern (1.2).
+
 ## 4. Events
 
 Being based on a discrete-event simulation model, the simulator is driven by *Events*,
@@ -430,20 +448,15 @@ indicates that the catalog is incomplete.
    destination Queue. When a Call is routed, it is removed from the Queue’s *calls* and
    does not remain in the Queue while *Alerting* (see 5.2.2).
 
-2. When the shift ends (Shift Ended), the Agent leaves all Queues when the
-   Staffing Policy releases them (6.2). Agent Left Queue takes effect immediately in
-   any *activityState*; it stops new Calls from that Queue but does not affect a Call
-   the Agent is already handling (see 5.1.3).
+2. Agent Left Queue can occur in any *activityState* except *Inactive*. It stops new
+   Calls from that Queue but does not affect a Call the Agent is already handling (see
+   5.1.3). When the shift ends, the Staffing Policy produces it (6.2).
 
 3. There is no Shift Started Event to correspond with the Shift Ended Event. An Agent's
    shift starts when the Agent first logs in, as recorded by the Agent Logged In Event,
    and ends when the Agent logs out, as recorded by the Agent Logged Out Event. Also,
    the Shift Ended Event marks the end of an Agent's scheduled shift, but not
-   necessarily his actual shift, due to overtime. If the Agent is not handling a Call,
-   his shift may end immediately. However, if he *is* handling a Call, he must complete
-   the handling before his shift may end. Additionally, if the shift end corresponds
-   with the end of the Day, the Agent must continue the handle Calls until the Queue is
-   empty. 
+   necessarily his actual shift, due to overtime (see 6.2).
    
 
 ## 5. Entities
@@ -489,9 +502,7 @@ Call.
   (Caller Released Call, *disposition* *Abandoned*) when *patience* has elapsed after the
   *arrivedAt*, unless the Call is routed first. A Call that is routed or
   Blocked on arrival never uses *patience*, so the model sets it only when the Call is
-  queued (see 5.2). Sampling a value for every Call instead, for example to keep random
-  numbers aligned across Scenarios, is a design choice (see 1.2); it does not change the
-  model’s behavior.
+  queued (see 5.2).
 - A Caller cannot release an *Alerting* Call. This is mainly a simplifying assumption.
   We assume that while the Call is *Alerting*, the Caller hears ringback, announcement, or other
   treatment that indicates (to the Caller) that his Call will be answered shortly.
@@ -544,8 +555,7 @@ An Agent has state and attributes.
 
 An Agent’s request to go *Not Ready*, and the end of an Agent’s shift, can arrive while
 the Agent is working a Call. The Agent honors such a request at the next opportunity
-(5.1.3.3 and 6.2). How the simulator remembers a deferred request is a design concern
-(IMPL-001 and IMPL-002).
+(5.1.3.3 and 6.2).
 
 **State**
 
@@ -582,10 +592,8 @@ Activity State:
 ##### 5.1.3.3. Agent State Transitions
 
 The diagram shows the main flow of an Agent’s activity. It is deliberately not a
-complete state machine: the rules below it state how the exceptions behave, and the
-complete reference machine (every Event, condition, and action) is kept in the
-Implementation Decisions document (IMPL-REF-1). If the diagram, the reference machine,
-and these rules ever disagree, the rules govern.
+complete state machine: the rules below it state how the exceptions behave. If the
+diagram and the rules ever disagree, the rules govern.
 
 Transition labels are Events from Section 4. Labels in square brackets are conditions.
 Every state except *Logged Out* is within *Logged In*.
@@ -644,10 +652,6 @@ Rules:
 - The Staffing Policy (6.2) generates the Events that start and end breaks and that
   release an Agent at the end of a shift. Agent Left Queue can occur in any
   *activityState* except *Inactive*.
-- How the simulator carries these rules out is recorded in the Implementation Decisions
-  document: the deferred-request mechanism (IMPL-001, IMPL-002), the release procedure
-  (IMPL-003, IMPL-004), the two-level status model (IMPL-005), and Queue membership
-  (IMPL-006).
 
 ##### 5.1.3.4. Measured Times
 
@@ -970,13 +974,8 @@ Attributes that change during a Replication:
 - A Call leaves the Queue when the Contact Center routes it to an Agent (CC Routed Call),
   not when the Agent answers. An *Alerting* Call is therefore not in the Queue’s *calls*
   and does not count toward *capacity* or Queue Length (see 6.1).
-- The Agent answers an Alerting Call (Agent Answered Call) when its sampled Alert Time
-  has elapsed after the *alertedAt*.
-- The Caller releases a Connected Call (Caller Released Call) when its sampled Talk Time
-  has elapsed after the *answeredAt*. Caller Released Call is the Event that ends
-  the Call.
-- The Agent completes Wrap-up (Agent Completed Wrap-Up) when the sampled Wrap-up Time
-  has elapsed after the *releasedAt*.
+- The Alert Time, Talk Time, and Wrap-up Time of each Call are sampled from this
+  Queue’s distributions. 5.2.1.3 says when each one takes effect.
 
 ## 6. Policies
 
@@ -1086,19 +1085,12 @@ These rules govern when the Agent is released:
 A *Ready* Agent who is still joined can exist only when the Queue is empty, so a *Ready*
 Agent at closing is released at once.
 
-**Mechanism.** How the simulator carries out these rules is recorded in the
-Implementation Decisions document: break timing (IMPL-007, IMPL-008), cancellation of a
-pending break at the end of the shift (IMPL-001, IMPL-009), and the release procedure
-and its checks (IMPL-002 to IMPL-004).
-
 **Notes**:
 
 - The schedule is the canonical form of staffing. An Agent count per Interval, such as
   an Erlang-based staffing curve, does not say which Agents leave or when, so it is not
   a Scenario parameter. A client, such as the staffing planner, converts a count into
   Agent schedules before it submits the Scenario (see 1.2).
-- An Agent whose shift ends before closing leaves even if Calls are waiting. The
-  Scenario is responsible for scheduling enough Agents (see Section 11).
 
 ## 7. Event Ordering
 
@@ -1141,7 +1133,8 @@ Calls arrive in a Poisson process whose rate is constant within each Interval. F
 Interval *i*, the rate is *callVolume*[*i*] / *intervalLength*. The value is an
 expected count, so the observed Call Volume (an output, 2.1) varies between
 Replications. Expressing input as a count per Interval makes it directly comparable to
-the Call Volume that live contact centers report.
+the Call Volume that live contact centers report. For a given seed, the arrival times
+depend only on the time frame (8.1) and *callVolume* (SIM-2).
 
 ### 8.3. Caller Behavior
 
@@ -1213,8 +1206,7 @@ These values are needed to execute or measure a simulation, but they do not chan
 happens in a Replication, so they are not Scenario parameters:
 
 - **Execution settings** - The number of Replications, which belongs to the Ensemble,
-  and the random seed (1.2), which belongs to the Replication. Each Replication’s seed
-  may be derived from a base seed set on the Ensemble.
+  and the random seed, which belongs to the Replication (3.3).
 - **Measurement settings** - The Service Level Threshold, the Service Level Target,
   and the Intervals used to compare with queueing theory in validation runs
   (Section 10). Metrics are computed from the Scenario and the Event History (Section 9), so these can change after a Replication without running it again.
@@ -1549,8 +1541,7 @@ A user may define a Metric other than the Baseline Metrics, such as:
 
 A Custom Metric is a rule over the Scenario, the Event History, and a Period. It needs no new Entities, Events, or Attributes, because every State change that a Metric might depend on is caused by an Event (Section 4), so every such Metric is computable from the Event History. It yields Measurements and Ensemble Summaries exactly as a Baseline Metric does (9.1).
 
-**Naming.** A parameter is named for what it configures (*callVolume*, *talkTimeDistribution*), and a Metric keeps its own name, so no Metric reuses a parameter's name. AHT includes Wrap-up Time, so it is not the mean of the Talk Time distribution. A result carries its Scenario beside its Measurements, so a client sees inputs and results side by side.
-
+**Naming.** A parameter is named for what it configures (*callVolume*, *talkTimeDistribution*), and a Metric keeps its own name, so no Metric reuses a parameter's name. AHT includes Wrap-up Time, so it is not the mean of the Talk Time distribution.
 ## 10. Validation (Erlang formulas, steady state, middle Intervals)
 
 This section covers concepts from queueing theory, a mathematical discipline that
@@ -1613,3 +1604,9 @@ The parameters *patienceDistribution* (8.3), *alertTimeDistribution*,
 day and do not vary by interval.
 
 ## 12. Open Questions
+
+- **Break boundaries.** Two breaks that follow each other directly leave no Event
+  between them (STF-4): the Agent stays *Not Ready*. The Event History therefore shows
+  one continuous *Not Ready* period, and a Metric that needs each break separately
+  could not be computed. Is that acceptable, or does the Event catalog need an Event for
+  the start and end of a break?
