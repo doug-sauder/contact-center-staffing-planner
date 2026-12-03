@@ -14,18 +14,18 @@ how the simulator is built.
 ### 1.1. In Scope
 
 - **Inbound Voice Calls** - This model covers only inbound voice calls.
-- **Entities** - The actors and objects in the simulated contact center (Callers,
-  Calls, Agents, Queues, the Contact Center), their attributes, their states, and the
+- **Entities** - The actors and objects in the simulated contact center (Callers, Calls,
+  Agents, Queues, the Contact Center), their attributes, their states, and the
   relationships between them.
-- **Events** - The things that happen in the contact center and change the state of
-  one or more entities.
-- **Behaviors** - The rules that determine how entities respond to events, including
+- **Events** - The notable events that happen in the contact center. Events change the
+  state of one or more entities, are recorded as the essential simulation outputs, and
+  are the basis for metrics.
+- **Behaviors** - The rules that determine how entities respond to Events, including
   routing, queueing, blocking, and abandonment.
 - **Parameters** - The inputs that make up a Scenario: the time frame, Call Volume,
   probability distributions, Queue settings, and Agent schedules.
 - **Metrics** - The outputs the simulation reports, and what each one means.
-- **Assumptions** - Simplifications the model makes, and the boundaries of the MVP
-  (minimum viable product).
+- **Assumptions** - Simplifications the model makes.
 
 ### 1.2. Out of Scope
 
@@ -53,8 +53,8 @@ the simulated contact center does, or what a metric means?*
 - If yes, it belongs here. Examples: whether an Agent can be offered a second Call while
   the first is ringing; whether a Caller can release a Call while it is ringing.
 - If it only changes how the simulator stores, represents, or computes something, it
-  belongs in the design. Examples: how an unbounded queue capacity is encoded; how the
-  Agent-Queue membership is kept consistent in memory.
+  belongs in the design document. Examples: how an unbounded queue capacity is encoded;
+  how the Agent-Queue membership is kept consistent in memory.
 
 Relationships are described from the point of view of each entity involved. For example,
 an Agent knows the Queues he has joined, and a Queue knows the Agents that have joined
@@ -78,7 +78,7 @@ The table below describes the other conventions used in this document.
 | Event | Capitalized, with spaces, regular face, in the form Actor (past tense) Verb Object | Agent Answered Call, CC Blocked Call |
 | Duration | Defined term ending in *Time* | Talk Time, Handle Time |
 
-Notes on the table:
+Remarks:
 
 - Attribute names are conceptual names for the model’s properties. They are not
   necessarily the field names an implementation uses (see 1.2), although a name that
@@ -129,13 +129,11 @@ terms.
 
 Concepts:
 
-- **Contact Center** - A software component that receives Calls and connects them to
+- **Contact Center** - A software application that receives Calls and connects them to
   Agents. See 5.1.2.
 - **Caller** - A person who places a Call to the Contact Center. See 5.1.1.
-- **Call** - A Caller’s attempt to establish a voice session with an Agent. A Call
-  starts when the Contact Center receives it and ends when the Caller releases it. If an
-  Agent answers, the Call becomes a voice session between the Caller and the Agent.
-  Otherwise it ends *Abandoned* or *Blocked*. See 5.2.1.
+- **Call** - A Caller’s attempt to establish a voice session with an Agent. Not every
+  attempt succeeds: a Call may be *Blocked*, *Abandoned*, or *Answered*. See 5.2.1.
 - **Agent** - A person who answers and handles Calls. See 5.1.3.
 - **Queue** - A software component that implements a queue where Calls wait for an
   available Agent. See 5.2.2.
@@ -146,19 +144,19 @@ Concepts:
 - **Alerting** - The period after a Call is routed to an Agent and before the Agent
   answers it (for example, the Agent’s phone is ringing). The Call and the Agent are
   both *Alerting* during this period.
-- **Wait Time** - The time a Caller waits for an Agent. For an answered Call, it’s
-  measured from *arrivedAt* to *answeredAt*. For an Abandoned Call, it’s
-  measured from *arrivedAt* to *releasedAt*.
-- **Alert Time** - The time a Call spends *Alerting*, measured from *alertedAt* to
-  *answeredAt*. An *Alerting* Call has been routed and has an assigned Agent, so
-  Alert Time is a measurable quantity for both Calls and Agents.
-- **Talk Time** - The time an Agent spends connected to a Call, measured from
+- **Wait Time** - The length of time a Caller waits for an Agent to answer. For an
+  answered Call, it’s measured from *arrivedAt* to *answeredAt*. For an Abandoned Call,
+  it’s measured from *arrivedAt* to *releasedAt*.
+- **Alert Time** - The length of time a Call spends *Alerting*, measured from
+  *alertedAt* to *answeredAt*. An *Alerting* Call has been routed and has an assigned
+  Agent, so Alert Time is a measurable quantity for both Calls and Agents.
+- **Talk Time** - The length of time an Agent spends connected to a Call, measured from
   *answeredAt* to *releasedAt*.
 - **Wrap-up** - The work an Agent does after a Call is released and before taking
   another Call, such as entering notes. Also called after-call work (ACW) elsewhere in
   the industry.
-- **Wrap-up Time** - The time an Agent spends in Wrap-up for one Call, measured from
-  *releasedAt* to *wrapUpEndedAt*.
+- **Wrap-up Time** - The length of time an Agent spends in Wrap-up for one Call,
+  measured from *releasedAt* to *wrapUpEndedAt*.
 - **Handle Time** - The total Agent time a Call consumes, equal to Talk Time plus Wrap-up Time.
 - **Disposition** - The final outcome of a Call: *Completed*, *Abandoned*, or *Blocked*.
 - **Abandoned Call** - A Call the Caller releases while it is waiting in a Queue. (Note: A
@@ -212,7 +210,7 @@ Metrics:
 - **Object** - An Entity that is acted on but does not initiate Events: a Call or a
   Queue.
 - **Attribute** - A named property of an Entity, such as a Caller’s *patience* or a
-  Call’s *arrivedAt*.
+  Call’s *identity*.
 - **State** - The value of an Entity’s *state* Attribute at a point in time. Examples
   are an Agent’s *activityState* and a Call’s *state*.
 - **Event** - A point-in-time occurrence that changes the State of one or more
@@ -311,7 +309,7 @@ Formal definitions are below:
    Ensemble. “Complete” means the model has no hidden defaults: everything that affects
   what the simulated contact center does is set in the Scenario. Two Replications of the
   same Scenario differ only in their random values. The Scenario’s Parameter values are
-  listed in Section 8. Note: In design of experiments this is called a *design point*;
+  listed in Section 8. Note: In the design of experiments this is called a *design point*;
   elsewhere it is often called a *configuration*. This document uses only the term
   Scenario.
 - **Parameter** - A value set by the Scenario. A value belongs in the Scenario if it can
@@ -339,9 +337,9 @@ Formal definitions are below:
 
 Remarks:
 
-- A Scenario is identified by an *id*, which may carry a version when Scenarios are kept
-  under version control. Many Ensembles can use the same Scenario; each Ensemble has
-  exactly one.
+- A Scenario is identified by an *id*, which may be tied to a version when Scenarios are
+  kept under version control. Many Ensembles can use the same Scenario; each Ensemble
+  has exactly one.
 - An Ensemble may be run on its own, outside any Experiment. An Experiment has one or
   more Ensembles, each with its own Scenario.
 - A Replication belongs to exactly one Ensemble and is identified by its index within
