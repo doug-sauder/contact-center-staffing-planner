@@ -34,11 +34,11 @@ how the simulator is built.
 - **Implementation** - Data structures, storage, how values are represented, which side
   of a relationship “owns” it, and how metrics are computed from simulation output (data
   collection, aggregation, algorithms). What each metric means — which Calls or time
-  periods it counts, and its numerator and denominator — is in scope (Section 9).
+  periods it counts, and its numerator and denominator — is in scope (§9).
 - **Simulation engine mechanics** - Event scheduling, the simulation clock, random
   number generation, how seeds are derived and used, and variance-reduction techniques
   such as common random numbers. (That a seed makes a Replication repeatable and
-  Scenarios comparable is part of the model: see 3.3.)
+  Scenarios comparable is part of the model (§3.3).)
 - **Interfaces** - UI, CLI, APIs, and input/output file formats.
 - **The staffing planner** - Using simulation results to recommend staffing levels or
   schedules. That belongs to a separate downstream specification.
@@ -81,7 +81,7 @@ The table below describes the other conventions used in this document.
 Remarks:
 
 - Attribute names are conceptual names for the model’s properties. They are not
-  necessarily the field names an implementation uses (see 1.2), although a name that
+  necessarily the field names an implementation uses (§1.2), although a name that
   maps to its field name mechanically, such as *activityState* to a field named
   activityState or activity_state, is encouraged.
 - An Entity’s attribute and a Scenario parameter that sets it share one name. For
@@ -110,12 +110,13 @@ Names distinguish durations from points in time, but context does the main work:
 - An attribute that sets when something is planned to happen begins with *scheduled*.
   Examples: *scheduledShiftEnd* and *scheduledClosing*.
 - A planned point and the recorded point it corresponds to are different values and
-  may differ. For example, a break may start later than its *scheduledStart* (6.2).
+  may differ. For example, a break may start later than its *scheduledStart* (§6.2).
   Recorded points are authoritative in the Event History.
 
 This rule applies only to defined terms. The word “time” in ordinary phrases, such as
 “over time” or “at any time”, keeps its everyday meaning. Standard industry names that
 do not follow the pattern, such as ASA (Average Speed of Answer), are kept as they are.
+
 
 ## 2. Glossary
 
@@ -130,13 +131,13 @@ terms.
 Concepts:
 
 - **Contact Center** - A software application that receives Calls and connects them to
-  Agents. See 5.1.2.
-- **Caller** - A person who places a Call to the Contact Center. See 5.1.1.
+  Agents (§5.1.2).
+- **Caller** - A person who places a Call to the Contact Center (§5.1.1).
 - **Call** - A Caller’s attempt to establish a voice session with an Agent. Not every
-  attempt succeeds: a Call may be *Blocked*, *Abandoned*, or *Answered*. See 5.2.1.
-- **Agent** - A person who answers and handles Calls. See 5.1.3.
+  attempt succeeds: a Call may be *Blocked*, *Abandoned*, or *Answered* (§5.2.1).
+- **Agent** - A person who answers and handles Calls (§5.1.3).
 - **Queue** - A software component that implements a queue where Calls wait for an
-  available Agent. See 5.2.2.
+  available Agent (§5.2.2).
 - **Join / Leave (a Queue)** - The operations by which an Agent starts or stops taking
   Calls from a Queue.
 - **Routing** - The act of the Contact Center selecting an available Agent for a Call
@@ -166,14 +167,14 @@ Concepts:
   destination Queue is full.
 - **Policy** - A configurable rule set that governs Contact Center behavior. The
   Queueing Policy covers routing, blocking, and Queue capacity. The Staffing Policy
-  covers how many Agents are working, and when. See Section 6.
+  covers how many Agents are working, and when (§6).
 - **Interval** - A fixed period, commonly 15 or 30 minutes, over which input parameters
   are held constant and metrics are reported. (Note: Each Call belongs to exactly one
-  Interval: the one containing its *arrivedAt* (see 9.2).)
+  Interval: the one containing its *arrivedAt* (§9.2).)
 
 Metrics:
 
-- **Call Volume** - The number of Calls the Contact Center receives in an Interval. (see 8.2).
+- **Call Volume** - The number of Calls the Contact Center receives in an Interval (§8.2).
 - **AHT (Average Handle Time)** - The mean Handle Time of the answered Calls that
   belong to an Interval.
 - **ASA (Average Speed of Answer)** - The mean Wait Time of the answered Calls that
@@ -182,11 +183,11 @@ Metrics:
   Threshold*, a duration such as 20 seconds. Which Calls are counted, and how Abandoned
   and Blocked Calls are treated, is defined in 9.3.1. A goal such as “80% within 20
   seconds” is a Service Level Target. A target is compared with the metric; it is not
-  the metric itself, and it is not part of the Scenario (see 8.7).
+  the metric itself, and it is not part of the Scenario (§8.7).
 - **Abandonment Rate** - The fraction of non-Blocked Calls that end *Abandoned*.
 - **Block Rate** - The fraction of received Calls that end *Blocked*.
 - **Queue Length** - The number of Calls waiting in a Queue at a given moment. Per
-  Interval it is summarized as a time-weighted average and a maximum (see 9.3.2). Only
+  Interval it is summarized as a time-weighted average and a maximum (§9.3.2). Only
   *Queued* Calls count: a Call leaves the Queue when it is routed, so an *Alerting* Call
   is not part of Queue Length.
 - **Occupancy** - The fraction of an Agent’s available time spent on Calls. The
@@ -202,7 +203,7 @@ Metrics:
 
 ### 2.2. Simulation Terms
 
-- **Entity** - Any Actor or Object in the model (Section 5). Note that simulation
+- **Entity** - Any Actor or Object in the model (§5). Note that simulation
   literature often uses “entity” narrowly, for the items that flow through the system
   (here, Calls). This document uses it in the broader sense.
 - **Actor** - An Entity that initiates Events: a Caller, an Agent, or the Contact
@@ -214,11 +215,11 @@ Metrics:
 - **State** - The value of an Entity’s *state* Attribute at a point in time. Examples
   are an Agent’s *activityState* and a Call’s *state*.
 - **Event** - A point-in-time occurrence that changes the State of one or more
-  Entities. Events are listed in Section 4.
+  Entities. Events are listed (§4).
 - **Transition** - A change from one State to another, triggered by an Event and
-  sometimes subject to a condition. Transitions are specified in Section 5.
+  sometimes subject to a condition. Transitions are specified (§5).
 - **Distribution** - A probability distribution from which the simulation samples
-  random values, such as a Caller’s *patience*. Distributions are specified in Section 8.
+  random values, such as a Caller’s *patience*. Distributions are specified (§8).
 - **Simulation Time** - The model’s clock: the calendar date and time of day in the
   modeled Contact Center, on which all points in time, such as *arrivedAt*, are
   recorded. No point in time is earlier than *scheduledOpening*. It is not execution
@@ -227,14 +228,14 @@ Metrics:
    “Complete” means the model has no hidden defaults: everything that
   affects what the simulated contact center does is set in the Scenario. Two
   Replications of the same Scenario differ only in their random values. The Scenario’s Parameter
-  values are listed in Section 8.
+  values are listed (§8).
   Note: In design of experiments this is called a *design point*; elsewhere it is often called a *configuration*. This document uses only Scenario.
 - **Parameter** - A value set by the Scenario. A value belongs in the Scenario if it can
   differ between Scenarios and changes what happens in a Replication. A rule the model
-  fixes, such as FIFO Call selection (6.1), is not a parameter: it cannot vary, so it
+  fixes, such as FIFO Call selection (§6.1), is not a parameter: it cannot vary, so it
   is not a hidden default. A value that changes only how Replications are run or how
   results are measured, such as the number of Replications or the Service Level
-  Threshold, is not a parameter either (see 8.7). An Attribute differs from a
+  Threshold, is not a parameter either (§8.7). An Attribute differs from a
   parameter: it is a property of an Entity, which may be set from a parameter (for
   example, a Queue’s *capacity*) or may change during a Replication (for example, an
   Agent’s *activityState*).
@@ -244,13 +245,12 @@ Metrics:
   not pooled across Replications.
 - **Ensemble** - A set of Replications of one Scenario, each with a different random
   seed. An Ensemble is the unit over which per-Replication metrics are summarized (mean,
-  standard deviation, confidence interval; see 9.1). The term is borrowed from weather
+  standard deviation, confidence interval; §9.1). The term is borrowed from weather
   and climate modeling, where it means the same: runs of one configuration that differ
   only in their random values.
 - **Experiment** - A set of Ensembles, one per Scenario, run together for comparison.
   For example, 38 to 46 Agents in steps of 2. This is the sense used in design of
-  experiments. Note: How randomness is shared across Scenarios is a design concern (see
-  1.2).
+  experiments. Note: How randomness is shared across Scenarios is a design concern (§1.2).
 - **Event History** - The record of one Replication: every Event that occurred, the
   Simulation Time at which it occurred, and the Entities it involved.
 
@@ -265,7 +265,7 @@ measurements across Replications. Simply stated, the simulator implements Monte 
 methods.
 
 The diagram below depicts basic execution concepts in the simulation framework.
-*Parameters* (section 8) are the configuration settings that control the behavior of the
+*Parameters* (§8) are the configuration settings that control the behavior of the
 simulation. A *Scenario* aggregates all the Parameter values needed to control a single
 Replication. An *Ensemble* aggregates all the Replications that share the same Scenario.
 An *Experiment* aggregates one or more Ensembles, allowing a user to compare statistics
@@ -273,7 +273,7 @@ across different Scenarios.
 
 During a Replication, the simulator generates numerous Events, which it records in an
 *Event History*. Processing components (separate from the simulator) can use the Event
-History to generate statistical summary information (section 9).
+History to generate statistical summary information (§9).
 
 ```mermaid
 classDiagram
@@ -307,15 +307,15 @@ Formal definitions are below:
    Ensemble. “Complete” means the model has no hidden defaults: everything that affects
   what the simulated contact center does is set in the Scenario. Two Replications of the
   same Scenario differ only in their random values. The Scenario’s Parameter values are
-  listed in Section 8. Note: In the design of experiments this is called a *design point*;
+  listed (§8). Note: In the design of experiments this is called a *design point*;
   elsewhere it is often called a *configuration*. This document uses only the term
   Scenario.
 - **Parameter** - A value set by the Scenario. A value belongs in the Scenario if it can
   differ between Scenarios and changes what happens in a Replication. A rule the model
-  fixes, such as FIFO Call selection (6.1), is not a Parameter: it cannot vary,
+  fixes, such as FIFO Call selection (§6.1), is not a Parameter: it cannot vary,
   so it is not a hidden default. A value that changes only how Replications are run or
   how results are measured, such as the number of Replications or the Service Level
-  Threshold, is not a Parameter either (see 8.7). An Attribute differs from a
+  Threshold, is not a Parameter either (§8.7). An Attribute differs from a
   Parameter: it is a property of an Entity, which may be set from a Parameter (for
   example, a Queue’s *capacity*) or may change during a Replication (for example, an
   Agent’s *activityState*).
@@ -323,15 +323,15 @@ Formal definitions are below:
   the simulation is driven by pseudorandom numbers, each Replication has a different
   seed and produces different results.
 - **Ensemble** - A set of Replications of one Scenario, each with a different random
-  seed. An Ensemble is the unit over which per-Replication metrics are summarized (see 9.1). The term is borrowed from weather and climate modeling, where it means the same:
+  seed. An Ensemble is the unit over which per-Replication metrics are summarized (§9.1). The term is borrowed from weather and climate modeling, where it means the same:
   runs of one configuration that differ only in their random values.
 - **Experiment** - A set of Ensembles, one per Scenario, run together for comparison.
   For example, an Experiment may vary the number of Agents between 38 to 46 in steps of
-  2. Scenarios in an Experiment are comparable (3.3).
+  2. Scenarios in an Experiment are comparable (§3.3).
 - **Event History** - The generated output of one Replication: every Event that
   occurred, including the Simulation Time at which it occurred and the Entities it involved. The simulation
-  produces it from a Scenario and the execution settings (8.7). Every Metric can be
-  computed from the Event History, the Scenario, and the measurement settings (8.7).
+  produces it from a Scenario and the execution settings (§8.7). Every Metric can be
+  computed from the Event History, the Scenario, and the measurement settings (§8.7).
 
 Remarks:
 
@@ -343,7 +343,7 @@ Remarks:
 - A Replication belongs to exactly one Ensemble and is identified by its index within
   it. Each Replication has its own Event History and Measurements. An Ensemble
   has one Ensemble Summary, summarized from its Replications’ values. The
-  processing that produces them is in section 3.2.
+  processing that produces them is described (§3.2).
 
 ### 3.2. Processing
 
@@ -374,16 +374,16 @@ flowchart LR
 ```
 
 The processing steps include simulation, metric calculation, and summarization. The
-simulation takes a Scenario (with its Parameters) and execution settings (8.7) as input
+simulation takes a Scenario (with its Parameters) and execution settings (§8.7) as input
 and runs multiple Replications. For each Replication, it generates an Event History.
-Metric calculation takes an Event History and measurement settings (8.7) as input and
+Metric calculation takes an Event History and measurement settings (§8.7) as input and
 generates measurements, one set of measurements for each Replication. The summarization
 processing calculates statistics across the sets of measurements to generate an Ensemble
 Summary.
 
 ### 3.3. Repeatability and Comparability
 
-Each Replication has a random *seed* (8.7). Together with the Scenario, the seed
+Each Replication has a random *seed* (§8.7). Together with the Scenario, the seed
 determines every random value in the Replication.
 
 A planner uses the simulator to compare Scenarios, for example two Agent schedules for
@@ -391,13 +391,13 @@ the same day. The comparison is meaningful only if a difference in results comes
 difference between the Scenarios, and not from different Calls arriving. Two rules follow.
 
 - **SIM-1. Repeatable.** A Scenario run with the same seed produces the same Event
-  History.
-- **SIM-2. Comparable.** Scenarios that have the same time frame and demand (8.1 and
-  8.2) have the same Call arrival times when run with the same seed, whatever their
+  History. {>> -dws- A Replication produces and Event History. A Scenario produces many Event Histories, one for each Replication. <<}
+- **SIM-2. Comparable.** Scenarios that have the same time frame and demand (§8.1, §8.2) have the same Call arrival times when run with the same seed, whatever their
   other Parameters are. A change to Agent schedules, Queue settings, or distributions
-  never moves the arrival time of a Call.
+  never moves the arrival time of a Call. {>> -dws- This statement focuses on the Scenario.
+  It should also focus on the Replication. <<}
 
-How the simulator achieves this is a design concern (1.2).
+How the simulator achieves this is a design concern (§1.2).
 
 ## 4. Events
 
@@ -409,8 +409,7 @@ Simulation Time.
 
 Events are the basis for all Metrics. Every Event is recorded in the Event History with
 the Simulation Time at which it occurred, its Actor, its Object (if any), and any other relevant information. All
-Metrics are defined in such a way that they can be obtained from the Event History (see
-Section 9).
+Metrics are defined in such a way that they can be obtained from the Event History (§9).
 
 **Important**: This rule imposes a requirement on the Event catalog: Every State change
 that a Metric could depend on must be caused by an Event, because a State change with no
@@ -423,7 +422,7 @@ indicates that the catalog is incomplete.
 | **CC Received Call** | The Contact Center received a new incoming Call. | Every Call begins with this Event. |
 | **CC Queued Call** | The Contact Center added the Call to a Queue. | When the Contact Center receives a new Call, if there is no Agent available to take the Call, the Contact Center adds the Call to its destination Queue, provided the Queue has not reached its *capabity*. |
 | **CC Routed Call** | The Contact Center selected an available Agent to handle the Call. | When an Agent is available to handle a Call and a Call is available for routing, the Contact Center routes the Call to the Agent. This event occurs in to situations: (1) the Contact Center receives a new Call an Agent is available, (2) there is a Call in the Queue when an Agent becomes available. |
-| **CC Blocked Call** | The Contact Center blocked a new incoming Call. | When the Contact Center receives a new incoming Call, it may block the Call. In the real world, a Contact Center can block a Call for various reasons. In this simulation, the Contact Center blocks a Call only if the destination Queue is full and there is no Agent available to handle the Call (see 6.1).<br/><br/>In this simulation, the Contact Center blocks the Call by applying a treatment, such as an announcement or busy signal, to the Caller. Upon receiving treatment, the Caller release the Call. |
+| **CC Blocked Call** | The Contact Center blocked a new incoming Call. | When the Contact Center receives a new incoming Call, it may block the Call. In the real world, a Contact Center can block a Call for various reasons. In this simulation, the Contact Center blocks a Call only if the destination Queue is full and there is no Agent available to handle the Call (§6.1).<br/><br/>In this simulation, the Contact Center blocks the Call by applying a treatment, such as an announcement or busy signal, to the Caller. Upon receiving treatment, the Caller release the Call. |
 | **Agent Logged In** | An Agent logged in to start his work shift. | Every Agent starts his work shift by logging in. After logging in, the Agent must join a Queue and become *Ready* before he can handle Calls. Various Agent-related metrics may be measured against the Agent's full work shift. |
 | **Agent Joined Queue** | An Agent joined a Queue. | When an Agent joins a Queue, the Agent becomes listed on the Queue's roster, which contains all the Agents who may handle that Queue's Calls. After logging in, an Agent typilcally joins one or more Queues. Even when joined to a Queue, the Agent must enter the *Ready* state before he is available to handle Calls. |
 | **Agent Answered Call** | An Agent answered a Call. | An Agent answers a Call. This Event marks the beginning of a (voice) conversation between the Agent and the Caller. |
@@ -433,7 +432,7 @@ indicates that the catalog is incomplete.
 | **Agent Became Not Ready** | An Agent became *Not Ready*. | An Agent became *Not Ready* and is unavailable to handle a Call. In a real-world contact center, an Agent may become *Not Ready* so that he can take a break, attend training, or otherwise disengage from handling Calls. The Agent remains joined to one or more Queues while in the *Not Ready* state. |
 | **Agent Became Ready** | An Agent made himself available to handle Calls. | An Agent became *Ready* and is available to handle a Call. This Event occurs, for example, after an Agent's break ends. The Agent must be joined to a Queue before he can become *Ready*. |
 | **Agent Left Queue** | An Agent left (unjoined) a Queue. |  After this Event, the Agent is no longer on the roster to handle Calls for that Queue.<br/>See also Note 2 below. |
-| **Shift Ended** | An Agent’s scheduled work shift ended | This Event marks the end of an Agent's *scheduled* shift, but not necessarily his *actual* shift, due to over time. See Note 3 below.<br/>When an Agent's scheduled shift ends, the Agent follows an end-of-shift procedure that involves completing any current Call handling activity, leaving all joined Queues, and logging out. See section 6.2. |
+| **Shift Ended** | An Agent’s scheduled work shift ended | This Event marks the end of an Agent's *scheduled* shift, but not necessarily his *actual* shift, due to over time. See Note 3 below.<br/>When an Agent's scheduled shift ends, the Agent follows an end-of-shift procedure that involves completing any current Call handling activity, leaving all joined Queues, and logging out (§6.2). |
 | **Agent Logged Out** | An Agent logged out. | The Agent logged out and his actual shift ended. |
 
 **Notes**
@@ -442,17 +441,16 @@ indicates that the catalog is incomplete.
    handle the Call. Alternatively, if the Call is in a Queue, the Event immediately
    after an Agent becomes available. In either case, the Call has an associated
    destination Queue. When a Call is routed, it is removed from the Queue’s *calls* and
-   does not remain in the Queue while *Alerting* (see 5.2.2).
+   does not remain in the Queue while *Alerting* (§5.2.2).
 
 2. Agent Left Queue can occur in any *activityState* except *Inactive*. It stops new
-   Calls from that Queue but does not affect a Call the Agent is already handling (see
-   5.1.3). When the shift ends, the Staffing Policy produces it (6.2).
+   Calls from that Queue but does not affect a Call the Agent is already handling (§5.1.3). When the shift ends, the Staffing Policy produces it (§6.2).
 
 3. There is no Shift Started Event to correspond with the Shift Ended Event. An Agent's
    shift starts when the Agent first logs in, as recorded by the Agent Logged In Event,
    and ends when the Agent logs out, as recorded by the Agent Logged Out Event. Also,
    the Shift Ended Event marks the end of an Agent's scheduled shift, but not
-   necessarily his actual shift, due to overtime (see 6.2).
+   necessarily his actual shift, due to overtime (§6.2).
    
 
 ## 5. Entities
@@ -471,7 +469,7 @@ A *Caller* is a person who makes a Call. In this domain model, a Caller makes ex
 one Call to the Contact Center.
 
 A Caller’s behavior is controlled by one Attribute, *patience*, which is sampled from
-the *patienceDistribution* of the Call’s destination Queue (see 5.2.2 and 8.3). The
+the *patienceDistribution* of the Call’s destination Queue (§5.2.2, §8.3). The
 *patience* attribute determines how long the Caller will wait before releasing a Queued
 Call.
 
@@ -489,7 +487,7 @@ Call.
 - *identity* - A unique identifier for the Caller. This value may be recorded in log
   messages or simulation output.
 - *patience* - How long the Caller will wait in the Queue before releasing the Call. It
-  is measured from the *arrivedAt* (see 5.2.1.2). *patience* can be unlimited,
+  is measured from the *arrivedAt* (§5.2.1.2). *patience* can be unlimited,
   meaning the Caller never abandons the Call.
 
 **Notes**
@@ -498,7 +496,7 @@ Call.
   (Caller Released Call, *disposition* *Abandoned*) when *patience* has elapsed after the
   *arrivedAt*, unless the Call is routed first. A Call that is routed or
   Blocked on arrival never uses *patience*, so the model sets it only when the Call is
-  queued (see 5.2.1.3).
+  queued (§5.2.1.3).
 - A Caller cannot release an *Alerting* Call. This is mainly a simplifying assumption.
   We assume that while the Call is *Alerting*, the Caller hears ringback, announcement, or other
   treatment that indicates (to the Caller) that his Call will be answered shortly.
@@ -511,7 +509,7 @@ Agents. When a new Call arrives and an Agent is available, the Contact Center
 immediately routes the Call (to an available Agent). When no Agent is available, the
 Contact Center adds the Call to the destination Queue to wait for an Agent. When an
 Agent becomes available, the Contact Center routes the Call to that Agent. The Contact
-Center may manage multiple Queues, each according to its Queueing Policy (Section 6).
+Center may manage multiple Queues, each according to its Queueing Policy (§6).
 
 In this model, there is only one Contact Center.
 
@@ -533,7 +531,7 @@ An Agent handles Calls. To handle a Call, an Agent answers the Call and remains 
 Call until the Caller releases it. After the Caller releases the Call, the Agent
 completes Wrap-up before becoming available to handle another Call.
 
-An Agent conducts all his activity in a work shift, which has a scheduled start and a scheduled end. The actual shift starts at the scheduled start time and ends at the scheduled end time, provided the Agent is not needed for overtime activities (see Section 6.2). At the start of his actual shift, the Agent logs in; at the end, he logs out.
+An Agent conducts all his activity in a work shift, which has a scheduled start and a scheduled end. The actual shift starts at the scheduled start time and ends at the scheduled end time, provided the Agent is not needed for overtime activities (§6.2). At the start of his actual shift, the Agent logs in; at the end, he logs out.
 
 An Agent *joins* one or more Queues. When an Agent joins a Queue, he can handle Calls received for that Queue. An Agent may *leave* (unjoin) a Queue.
 
@@ -551,7 +549,7 @@ An Agent has state and attributes.
 
 An Agent’s request to go *Not Ready*, and the end of an Agent’s shift, can arrive while
 the Agent is working a Call. The Agent honors such a request at the next opportunity
-(5.1.3.3 and 6.2).
+(§5.1.3.3, §6.2).
 
 **State**
 
@@ -591,7 +589,7 @@ The diagram shows the main flow of an Agent’s activity. It is deliberately not
 complete state machine: the rules below it state how the exceptions behave. If the
 diagram and the rules ever disagree, the rules govern.
 
-Transition labels are Events from Section 4. Labels in square brackets are conditions.
+Transition labels are Events (§4). Labels in square brackets are conditions.
 Every state except *Logged Out* is within *Logged In*.
 
 ```mermaid
@@ -639,13 +637,13 @@ Rules:
   holding no Call.
 - **AGT-7. End of shift.** When the Agent’s scheduled shift ends, the Agent finishes any
   Call-related activity, leaves all Queues, and logs out, as soon as the Staffing
-  Policy allows (6.2). The end of the shift does not change the Agent’s state by itself,
+  Policy allows (§6.2). The end of the shift does not change the Agent’s state by itself,
   and it cancels a request to go *Not Ready* that has not yet taken effect. An Agent
   can therefore work past the scheduled end of the shift (overtime).
 
 **Notes**:
 
-- The Staffing Policy (6.2) generates the Events that start and end breaks and that
+- The Staffing Policy (§6.2) generates the Events that start and end breaks and that
   release an Agent at the end of a shift. Agent Left Queue can occur in any
   *activityState* except *Inactive*.
 
@@ -654,7 +652,7 @@ Rules:
 The timeline below shows one Agent over about 13 minutes: the Agent joins a Queue,
 handles two Calls, requests Not Ready during the 2nd Call, takes a break, and then
 becomes Ready again. Each lane shows the time spent in one *activityState*. The
-lower three lanes show the time that feeds Occupancy and Utilization (see 2.1).
+lower three lanes show the time that feeds Occupancy and Utilization (§2.1).
 
 ```mermaid
 ---
@@ -792,11 +790,11 @@ The Call's *state* can assume one of the following values:
   announcement or busy tone) to the Caller, who then releases the Call. We consider the
   time between the Contact Center blocking the Call and the Caller releasing the call to
   be out of scope for metrics; therefore, we intentionally model the treatment time to
-  be zero (see 5.2.1.3).
+  be zero (§5.2.1.3).
 
 ##### 5.2.1.3. State Transitions
 
-Transition labels are Events from Section 4. Labels in square brackets are conditions,
+Transition labels are Events (§4). Labels in square brackets are conditions,
 and labels in parentheses are the *disposition* the path sets.
 
 ```mermaid
@@ -840,28 +838,27 @@ Call State Transitions:
 - When timed Events occur is set by the sampled durations: Agent Answered Call when
   Alert Time has elapsed after the *alertedAt*, Caller Released Call from
   *Connected* when Talk Time has elapsed after the *answeredAt*, and Agent
-  Completed Wrap-Up when Wrap-up Time has elapsed after the *releasedAt* (see
-  5.2.2). Caller Released Call from *Queued* occurs when the Caller’s *patience* has
-  elapsed after the *arrivedAt* (see 5.1.1).
+  Completed Wrap-Up when Wrap-up Time has elapsed after the *releasedAt* (§5.2.2). Caller Released Call from *Queued* occurs when the Caller’s *patience* has
+  elapsed after the *arrivedAt* (§5.1.1).
 - The last row is a self-transition on the final state. The Call’s *state* no longer
   changes after *Released*, but its record is not complete until the Agent finishes
-  Wrap-up (see 5.2.1.2). The diagram omits this transition.
+  Wrap-up (§5.2.1.2). The diagram omits this transition.
 - *Blocked* lasts zero time: Caller Released Call follows CC Blocked Call immediately,
   so a Blocked Call’s *releasedAt* equals its *arrivedAt*. A real Contact
   Center may play an announcement before disconnecting, but that time does not matter
   here. A Blocked Call does not occupy the Queue or an Agent, and every metric counts it
-  by its *arrivedAt*, so a non-zero time would change no result (see Section 9).
+  by its *arrivedAt*, so a non-zero time would change no result (§9).
 - *Initial* lasts zero time, because the model assumes the Contact Center processes
   new Calls instantly (see *arrivedAt* in 5.2.1.2).
 - There is no *Alerting* to *Released* transition, because a Caller cannot release an
-  *Alerting* Call (see 5.1.1).
+  *Alerting* Call (§5.1.1).
 
 ##### 5.2.1.4. Measurements
 
 Every time measurement of a Call is the difference between two of its recorded points in time. The
 timeline below shows a Completed Call. Note that Wait Time and Alert Time overlap: the
 Caller is still waiting while the Agent is being alerted. Handle Time (Talk Time plus
-Wrap-up Time) is what AHT averages. Service Time, the queueing-theory term (see Section 10),
+Wrap-up Time) is what AHT averages. Service Time, the queueing-theory term (§10),
 also includes Alert Time, because the Agent is occupied from the *alertedAt*.
 
 ```mermaid
@@ -941,7 +938,7 @@ A Queue (object) implements a queue where Calls wait for an available Agent.
 
 **Attributes**
 
-Attributes set by the Scenario (see 8.3 and 8.4), which do not change during a
+Attributes set by the Scenario (§8.3, §8.4), which do not change during a
 Replication:
 
 - *identity* - A unique identifier for the Queue. This identifier can appear in log
@@ -949,7 +946,7 @@ Replication:
   per-Queue metrics.
 - *capacity* - The maximum number of Calls that can wait in the Queue: a non-negative
   integer or unlimited. Zero and unlimited are needed for validation against queueing
-  theory (section 10).
+  theory (§10).
 - *alertTimeDistribution* - The probability distribution from which the Alert Time of
   each Call routed from this Queue is sampled.
 - *talkTimeDistribution* - The probability distribution from which the Talk Time of
@@ -957,7 +954,7 @@ Replication:
 - *wrapUpTimeDistribution* - The probability distribution from which the Wrap-up
   Time of each answered Call to this Queue is sampled.
 - *patienceDistribution* - The probability distribution from which the *patience* of
-  the Caller of each queued Call to this Queue is sampled (see 5.1.1).
+  the Caller of each queued Call to this Queue is sampled (§5.1.1).
 
 Attributes that change during a Replication:
 
@@ -969,7 +966,7 @@ Attributes that change during a Replication:
 
 - A Call leaves the Queue when the Contact Center routes it to an Agent (CC Routed Call),
   not when the Agent answers. An *Alerting* Call is therefore not in the Queue’s *calls*
-  and does not count toward *capacity* or Queue Length (see 6.1).
+  and does not count toward *capacity* or Queue Length (§6.1).
 - The Alert Time, Talk Time, and Wrap-up Time of each Call are sampled from this
   Queue’s distributions. 5.2.1.3 says when each one takes effect.
 
@@ -985,9 +982,9 @@ there is more than one waiting Call).
   *Queued*). Calls that are *Alerting* or *Connected* do not count. The Queue is full
   when the number of Calls in its *calls* equals its *capacity*.
   - A *capacity* of zero means no Call ever waits: each Call is routed or Blocked on
-    arrival. This matches Erlang B (section 10).
+    arrival. This matches Erlang B (§10).
   - An unlimited *capacity* means no Call is ever Blocked. This matches Erlang C and
-    Erlang A (section 10).
+    Erlang A (§10).
 - **On arrival.** If an Agent is available, the Contact Center routes the Call (CC
   Routed Call). Otherwise, if the Queue is not full, it queues the Call (CC Queued
   Call). Otherwise, it blocks the Call (CC Blocked Call). A full Queue is the only
@@ -1013,7 +1010,7 @@ there is more than one waiting Call).
 ### 6.2. Staffing Policy
 
 The Staffing Policy decides when each Agent works and is available. A Scenario defines a
-schedule for each Agent (8.5), which the Staffing Policy implements. Each Agent has one
+schedule for each Agent (§8.5), which the Staffing Policy implements. Each Agent has one
 shift and may have zero or more breaks. The schedule produces these Agent Events:
 
 - At the *scheduledShiftStart*: Agent Logged In, then Agent Joined Queue.
@@ -1026,7 +1023,7 @@ shift and may have zero or more breaks. The schedule produces these Agent Events
 
 **Breaks**
 
-A break has a *scheduledStart*, a *duration*, and an *earlyStartAllowance* (8.5). It
+A break has a *scheduledStart*, a *duration*, and an *earlyStartAllowance* (§8.5). It
 becomes *due* at its *scheduledStart* minus its *earlyStartAllowance*. A break is a
 flexible window, not a fixed time slot. These rules govern it:
 
@@ -1051,7 +1048,7 @@ flexible window, not a fixed time slot. These rules govern it:
 **Shift End**
 
 Shift Ended occurs at the Agent’s *scheduledShiftEnd*, which is not
-later than the *scheduledClosing* (8.1). The Staffing Policy then *releases* the Agent:
+later than the *scheduledClosing* (§8.1). The Staffing Policy then *releases* the Agent:
 Agent Left Queue for each Queue, then Agent Logged Out once the Agent is *Inactive*.
 These rules govern when the Agent is released:
 
@@ -1074,7 +1071,7 @@ These rules govern when the Agent is released:
 - **STF-9. Calls waiting at closing keep Agents working.** If Calls are waiting when an
   Agent finishes Wrap-up or a break, the Agent goes *Ready* and is routed the next Call.
   After closing no Calls arrive, so the Queue only shrinks. A Scenario that obeys the
-  termination rule (8.5, Note 3) therefore always drains, and every Agent still working
+  termination rule (§8.5, Note 3) therefore always drains, and every Agent still working
   is eventually released.
 - **STF-10. Overtime counts as logged-in time.** The time between Shift Ended and
   Agent Logged Out is the Agent’s overtime, and it counts as logged-in time for
@@ -1088,7 +1085,7 @@ Agent at closing is released at once.
 - The schedule is the canonical form of staffing. An Agent count per Interval, such as
   an Erlang-based staffing curve, does not say which Agents leave or when, so it is not
   a Scenario parameter. A client, such as the staffing planner, converts a count into
-  Agent schedules before it submits the Scenario (see 1.2).
+  Agent schedules before it submits the Scenario (§1.2).
 
 ## 7. Event Ordering
 
@@ -1096,7 +1093,7 @@ Several Events can fall at the same instant of Simulation Time. Many do, because
 model has zero-length activities (for example, a zero Alert Time) and because the
 Staffing Policy schedules Events on the same minute as Calls arrive. The order in which
 they are processed changes what happens, so the model fixes it. The rules below are
-model rules (8.7): they have one option and are not Parameters.
+model rules (§8.7): they have one option and are not Parameters.
 
 ### 7.1. Processing Order
 
@@ -1124,7 +1121,7 @@ model rules (8.7): they have one option and are not Parameters.
 - **ORD-3. Routing waits until the instant has settled.** Becoming available does not
   route a Call at once. An Agent becomes available by entering *Ready* while joined to
   the Queue, and the Contact Center looks for a pairing as a Class 5 step. It pairs
-  waiting Calls with available Agents by the Queueing Policy (6.1): the longest-waiting
+  waiting Calls with available Agents by the Queueing Policy (§6.1): the longest-waiting
   Call first, to the Agent who has been *Ready* longest. It repeats until no Call or no
   available Agent is left. This has two effects:
   - An Agent is not offered a Call in the gap between two Events that belong together.
@@ -1136,15 +1133,15 @@ model rules (8.7): they have one option and are not Parameters.
   - A waiting Call that could be routed at this instant is routed before its Caller can
     abandon (Class 6).
   A CC Received Call is the exception. It is routed or queued as soon as it is
-  processed, with the Agents available at that point (6.1).
+  processed, with the Agents available at that point (§6.1).
 - **ORD-4. Ties within a class.** Two Events in the same class at the same instant are
   processed by Agent *identity* (ascending) when they are Agent Events, and otherwise
   by the order in which the Calls arrived (the Call’s position in the CC Received Call
   sequence). When two Agents have been *Ready* for exactly the same time, the Agent with
-  the lower *identity* is chosen (6.1). The tiebreaks use identity and arrival order,
+  the lower *identity* is chosen (§6.1). The tiebreaks use identity and arrival order,
   never a random draw, so SIM-1 holds.
 - **ORD-5. Closing is not an arrival.** Calls arrive in the half-open window from
-  *scheduledOpening* up to, but not including, *scheduledClosing* (8.1). An Agent
+  *scheduledOpening* up to, but not including, *scheduledClosing* (§8.1). An Agent
   whose *scheduledShiftEnd* is at an instant has left (STF-7) or is finishing the Call
   in hand (STF-8) before any Call arrives at that instant. An Agent whose shift starts
   at an instant is available to a Call that arrives at that instant (Class 4 before
@@ -1154,7 +1151,7 @@ model rules (8.7): they have one option and are not Parameters.
 
 A scheduled Event can be made void by something that happens first. The model does not
 record such an Event, because an Event in the Event History must mark a real change of
-State (Section 4).
+State (§4).
 
 - **ORD-6. A void Event is cancelled, not recorded.** When a change of State removes
   the condition an Event depends on, the pending Event is cancelled. The cases are:
@@ -1169,9 +1166,9 @@ State (Section 4).
 
 ## 8. Parameters
 
-This section lists the parameters that make up a Scenario (3.1). Together they are
+This section lists the parameters that make up a Scenario (§3.1). Together they are
 complete: nothing else affects what happens in a Replication except the random values.
-How a Scenario is encoded or submitted is an interface concern (1.2).
+How a Scenario is encoded or submitted is an interface concern (§1.2).
 
 ### 8.1. Time Frame
 
@@ -1185,12 +1182,12 @@ The *scheduledClosing* is the *scheduledOpening* plus *intervalCount* ×
 *intervalLength*. No Calls arrive after it.
 
 The *intervalLength* is a parameter, not only a reporting choice, because the arrival
-rate is constant within an Interval (8.2).
+rate is constant within an Interval (§8.2).
 
 **Notes:**
 
 - The point in Simulation Time when a Replication ends can vary, due to the need to
-  drain the queue (section 6.2) after *scheduledClosing*.
+  drain the queue (§6.2) after *scheduledClosing*.
 - Daylight-saving changes are out of scope: Simulation Time runs continuously, with no
   adjustment for them.
 
@@ -1205,15 +1202,15 @@ Interval *i*, the rate is *callVolume*[*i*] / *intervalLength*. The value is an
 expected count, so the observed Call Volume (an output, 2.1) varies between
 Replications. Expressing input as a count per Interval makes it directly comparable to
 the Call Volume that live contact centers report. For a given seed, the arrival times
-depend only on the time frame (8.1) and *callVolume* (SIM-2).
+depend only on the time frame (§8.1) and *callVolume* (SIM-2).
 
 ### 8.3. Caller Behavior
 
 | Parameter | Meaning |
 |---|---|
-| *patienceDistribution* (per Queue) | The distribution from which each queued Caller’s *patience* is sampled (5.1.1). It may be unlimited. |
+| *patienceDistribution* (per Queue) | The distribution from which each queued Caller’s *patience* is sampled (§5.1.1). It may be unlimited. |
 
-*patience* is a Caller Attribute, but its distribution belongs to the Queue (5.2.2).
+*patience* is a Caller Attribute, but its distribution belongs to the Queue (§5.2.2).
 Caller patience usually differs by call type, so this keeps the model ready for
 multiple Queues.
 
@@ -1222,7 +1219,7 @@ multiple Queues.
 | Parameter | Meaning |
 |---|---|
 | *identity* | The Queue’s unique identifier. |
-| *capacity* | A whole number (zero or more) or unlimited (sections 5.2.2 and 10). |
+| *capacity* | A whole number (zero or more) or unlimited (§5.2.2, §10). |
 | *alertTimeDistribution* | The distribution of Alert Time. |
 | *talkTimeDistribution* | The distribution of Talk Time. |
 | *wrapUpTimeDistribution* | The distribution of Wrap-up Time. |
@@ -1231,7 +1228,7 @@ multiple Queues.
 
 | Parameter | Meaning |
 |---|---|
-| *identity* | The Agent’s unique identifier. It also sets the order of simultaneous Agent Events (Section 7). |
+| *identity* | The Agent’s unique identifier. It also sets the order of simultaneous Agent Events (§7). |
 | *queues* | The Queues the Agent joins at login. |
 | *scheduledShiftStart* | When the Agent’s shift starts. It is not earlier than the *scheduledOpening*. |
 | *scheduledShiftEnd* | When the Agent’s shift ends. It is later than the *scheduledShiftStart* and not later than the *scheduledClosing*. (See Note 1) |
@@ -1240,10 +1237,10 @@ multiple Queues.
 **Notes:**
 
 1. If *scheduledShiftEnd* is the same as *scheduledClosing*, the Agent stays joined until
-   the Queue is empty (6.2).
+   the Queue is empty (§6.2).
 2. The *scheduledStart* and *duration* lie within the shift, breaks do not overlap, and
    *scheduledStart* minus *earlyStartAllowance* is not before the *scheduledShiftStart*.
-   The Agent may start the break later than *scheduledStart* (6.2). If
+   The Agent may start the break later than *scheduledStart* (§6.2). If
    *earlyStartAllowance* is zero, the break may not start early.
 3. **Termination rule.** Every Replication must end. A Call can wait forever only if
    its Caller never abandons (*patience* unlimited, 8.3) and no Agent will ever serve
@@ -1255,8 +1252,8 @@ multiple Queues.
    Alert Time, Talk Time, and Wrap-up Time must also give finite values. The simulator
    rejects an invalid Scenario before the first Replication runs.
 
-The Scenario lists every Agent in the Contact Center’s *agents* (5.1.2). The Staffing
-Policy turns these values into Agent Events (6.2).
+The Scenario lists every Agent in the Contact Center’s *agents* (§5.1.2). The Staffing
+Policy turns these values into Agent Events (§6.2).
 
 ### 8.6. Distributions
 
@@ -1276,7 +1273,7 @@ families:
    the underlying normal distribution, so its values can be compared directly with
    measured AHT.
 
-These families cover the validation runs in Section 10: constant zero for Alert
+These families cover the validation runs (§10): constant zero for Alert
 Time and Wrap-up Time, exponential for Talk Time and *patience*, and unlimited
 *patience*. Other families are added only when a need comes up.
 
@@ -1286,21 +1283,21 @@ These values are needed to execute or measure a simulation, but they do not chan
 happens in a Replication, so they are not Scenario parameters:
 
 - **Execution settings** - The number of Replications, which belongs to the Ensemble,
-  and the random seed, which belongs to the Replication (3.3).
+  and the random seed, which belongs to the Replication (§3.3).
 - **Measurement settings** - The Service Level Threshold, the Service Level Target,
   and the Intervals used to compare with queueing theory in validation runs
-  (Section 10). Metrics are computed from the Scenario and the Event History (Section 9), so these can change after a Replication without running it again.
-- **Model rules** - Rules with only one option in the MVP: the Poisson arrival process (8.2), FIFO Call selection and longest-idle Agent selection (6.1), and the order of
-  simultaneous Events (Section 7). A rule becomes a parameter when a second option is
+  (§10). Metrics are computed from the Scenario and the Event History (§9), so these can change after a Replication without running it again.
+- **Model rules** - Rules with only one option in the MVP: the Poisson arrival process (§8.2), FIFO Call selection and longest-idle Agent selection (§6.1), and the order of
+  simultaneous Events (§7). A rule becomes a parameter when a second option is
   supported.
 
 ## 9. Metrics
 
-This section defines how the simulator's results are measured. Sections 9.1 and 9.2 explain the concepts, which are independent of any particular Metric. Section 9.3 defines the Baseline Metrics, which make the concepts concrete. Section 9.4 explains how a user adds Custom Metrics.
+This section defines how the simulator's results are measured. The concepts, which are independent of any particular Metric, are explained (§9.1, §9.2). The Baseline Metrics, which make the concepts concrete, are defined (§9.3). How a user adds Custom Metrics is explained (§9.4).
 
 ### 9.1. Concepts
 
-Every Metric is computed from the Scenario, the Event History, and the measurement settings (8.7), and from nothing else.
+Every Metric is computed from the Scenario, the Event History, and the measurement settings (§8.7), and from nothing else.
 
 | Concept | Definition | Example |
 |---|---|---|
@@ -1312,7 +1309,7 @@ Every Metric is computed from the Scenario, the Event History, and the measureme
 
 The chain is: Event History → Durations and counts → Measurements → Ensemble Summary. The Measurements of one Replication are its *Replication Measurements*.
 
-**How the concepts attach to the framework (Section 3).**
+**How the concepts attach to the framework (§3).**
 
 | Framework level | What it yields for each Metric and Period |
 |---|---|
@@ -1346,13 +1343,13 @@ Two constraints are not visible in the diagram:
 - There is exactly one Measurement for each combination of Replication, Metric, and Period.
 - All the Measurements in an Ensemble Summary share one Ensemble, one Metric, and one Period, and together these identify the Summary.
 
-**Undefined Measurements.** A Measurement is *undefined* when its Metric's denominator is zero (for example, ASA over a Period with no Completed Calls). An undefined Measurement is not zero, and it is not 100%. An Ensemble Summary uses only the defined Measurements and never imputes a value for an undefined one. Which statistics a Summary reports (for example, mean, standard deviation, confidence interval, count of defined Measurements) is a design concern (1.2), not part of the model.
+**Undefined Measurements.** A Measurement is *undefined* when its Metric's denominator is zero (for example, ASA over a Period with no Completed Calls). An undefined Measurement is not zero, and it is not 100%. An Ensemble Summary uses only the defined Measurements and never imputes a value for an undefined one. Which statistics a Summary reports (for example, mean, standard deviation, confidence interval, count of defined Measurements) is a design concern (§1.2), not part of the model.
 
 ### 9.2. Periods
 
-A Period (9.1) belongs to measurement, not to the Scenario: choosing one changes no Replication, so it can be changed after the Replication is run (3.2).
+A Period (§9.1) belongs to measurement, not to the Scenario: choosing one changes no Replication, so it can be changed after the Replication is run (§3.2).
 
-- The window of each Scenario Interval (Section 8) is a Period. The **Day** is the open period, from *scheduledOpening* to *scheduledClosing*.
+- The window of each Scenario Interval (§8) is a Period. The **Day** is the open period, from *scheduledOpening* to *scheduledClosing*.
 - Any other window is also a Period, such as a lunch hour or a window that extends past closing.
 - A Period carries no tiling guarantee. Periods may overlap or leave gaps. When a user's Periods do tile a larger Period, the counts add up across them, but that is a consequence of the user's choice, not a rule of the model.
 
@@ -1422,7 +1419,7 @@ gantt
 ### 9.3. Baseline Metrics
 
 A **Baseline Metric** is a Metric that is generally standard within the industry and is
-therefore included in the domain model. A Custom Metric (9.4) is any other Metric. Both are instances of
+therefore included in the domain model. A Custom Metric (§9.4) is any other Metric. Both are instances of
 the same concept: a rule that yields a Measurement.
 
 **Notes:**
@@ -1431,7 +1428,7 @@ the same concept: a rule that yields a Measurement.
 
 #### 9.3.1. Call-based Baseline Metrics
 
-These Metrics use the Calls of the Period (9.2), grouped by *disposition*. Every answered Call is Completed, so "answered" and "Completed" are interchangeable here. A Day Measurement pools the Day's Calls and is not an average of Interval Measurements.
+These Metrics use the Calls of the Period (§9.2), grouped by *disposition*. Every answered Call is Completed, so "answered" and "Completed" are interchangeable here. A Day Measurement pools the Day's Calls and is not an average of Interval Measurements.
 
 The following table lists the definitions of relevant Durations.
 
@@ -1455,9 +1452,9 @@ The following table lists the Call-based Baseline Metrics.
 
 **Notes:**
 
-- **Service Level.** The threshold is a measurement setting (8.7). Wait Time runs to *answeredAt*, so Alert Time counts against the threshold. Abandoned Calls, including short abandons, count in the denominator and never in the numerator. This is the definition Erlang A predicts (Section 10). Blocked Calls are excluded.
+- **Service Level.** The threshold is a measurement setting (§8.7). Wait Time runs to *answeredAt*, so Alert Time counts against the threshold. Abandoned Calls, including short abandons, count in the denominator and never in the numerator. This is the definition Erlang A predicts (§10). Blocked Calls are excluded.
 - **Rates.** Service Level and Abandonment Rate share a denominator, and Blocked Calls appear only in Block Rate, so no Call is double-counted.
-- **ASA.** It excludes Abandoned Calls. Their Wait Time exists but belongs to no Baseline Metric. A user can define one (9.4).
+- **ASA.** It excludes Abandoned Calls. Their Wait Time exists but belongs to no Baseline Metric. A user can define one (§9.4).
 
 ```mermaid
 flowchart TD
@@ -1493,7 +1490,7 @@ flowchart TD
 
 #### 9.3.2. Time-based Baseline Metrics
 
-These Metrics are based on time, not Calls. Agent time is pooled across all Agents and clipped to the Period (9.2).
+These Metrics are based on time, not Calls. Agent time is pooled across all Agents and clipped to the Period (§9.2).
 
 **Agent time quantities.** These are Durations summed over a Period, not Metrics.
 
@@ -1514,7 +1511,7 @@ These Metrics are based on time, not Calls. Agent time is pooled across all Agen
 
 - *Alerting* counts as On-Call Time because an *Alerting* Agent cannot take another Call. An *Alerting* Call is not *Queued*, so it never counts toward Queue Length.
 - The industry uses "Occupancy" and "Utilization" inconsistently. These definitions are the model's own.
-- Per-Agent Occupancy and Utilization are deferred (Section 11).
+- Per-Agent Occupancy and Utilization are deferred (§11).
 
 **Clipping.** Agent A's *Busy* time for Call 2 runs from 09:09 to 09:16. The Period boundary at 09:15 splits it: six minutes count toward Interval *n* and one minute toward Interval *n+1*.
 
@@ -1619,7 +1616,7 @@ A user may define a Metric other than the Baseline Metrics, such as:
 - a Wait Time statistic over Abandoned Calls;
 - a Metric over a Period that extends past closing.
 
-A Custom Metric is a rule over the Scenario, the Event History, and a Period. It needs no new Entities, Events, or Attributes, because every State change that a Metric might depend on is caused by an Event (Section 4), so every such Metric is computable from the Event History. It yields Measurements and Ensemble Summaries exactly as a Baseline Metric does (9.1).
+A Custom Metric is a rule over the Scenario, the Event History, and a Period. It needs no new Entities, Events, or Attributes, because every State change that a Metric might depend on is caused by an Event (§4), so every such Metric is computable from the Event History. It yields Measurements and Ensemble Summaries exactly as a Baseline Metric does (§9.1).
 
 **Naming.** A parameter is named for what it configures (*callVolume*, *talkTimeDistribution*), and a Metric keeps its own name, so no Metric reuses a parameter's name. AHT includes Wrap-up Time, so it is not the mean of the Talk Time distribution.
 ## 10. Validation (Erlang formulas, steady state, middle Intervals)
@@ -1634,7 +1631,7 @@ predictions. For example, with Poisson arrivals, an unbounded Queue, no abandonm
 zero Alert Time, zero Wrap-up Time, and exponential Talk Time, simulated results should
 match Erlang C. Erlang A additionally requires exponential Caller *patience*. Because
 the formulas describe steady state, the comparison uses the middle Intervals of a long
-run (see 8.7).
+run (§8.7).
 
 Zero Alert Time and zero Wrap-up Time are needed for an exact match for two reasons.
 First, the formulas assume an exponential Service Time, and a sum of Alert Time, Talk
@@ -1670,7 +1667,7 @@ runs until the *answeredAt*; the two agree only when Alert Time is zero.
 
 There is only one Queue. (Therefore, an Agent joins only one Queue.)
 
-An Agent goes *Not Ready* only for a scheduled break (6.2).
+An Agent goes *Not Ready* only for a scheduled break (§6.2).
 
 Alert Time, Talk Time, and Wrap-up Time are sampled independently of each
 other, of the Caller’s *patience*, and of the Agent who answers the Call.
@@ -1679,10 +1676,10 @@ All breaks are mandatory. The model does not support discretionary breaks.
 
 The simulation supports only the Poisson arrival process for Calls.
 
-Per-Agent Occupancy and Utilization are not computed (9.3.2).
+Per-Agent Occupancy and Utilization are not computed (§9.3.2).
 
-The parameters *patienceDistribution* (8.3), *alertTimeDistribution*,
-*talkTimeDistribution*, and *wrapUpTimeDistribution* (8.4) are constant for the whole
+The parameters *patienceDistribution* (§8.3), *alertTimeDistribution*,
+*talkTimeDistribution*, and *wrapUpTimeDistribution* (§8.4) are constant for the whole
 day and do not vary by interval.
 
 ## 12. Open Questions
