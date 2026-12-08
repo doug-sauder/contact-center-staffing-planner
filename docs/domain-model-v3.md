@@ -439,28 +439,33 @@ Event cannot be measured. When a new behavior is added to the model, any new Sta
 change requires a new Event. A Metric that cannot be computed from the existing Events
 indicates that the catalog is incomplete.
 
-| Event | Description | Remarks |
-|---|---|---|
-| **CC Received Call** | The Contact Center received a new incoming Call. | Every Call begins with this Event. The Event records the Call's *patience*, *complexity*, *alertTime*, and *wrapUpTime* (SIM-3), so that Metrics can group Calls by them. |
-| **CC Queued Call** | The Contact Center added the Call to a Queue. | When the Contact Center receives a new Call, if there is no Agent available to take the Call, the Contact Center adds the Call to its destination Queue, provided the Queue has not reached its *capabity*. |
-| **CC Routed Call** | The Contact Center selected an available Agent to handle the Call. | When an Agent is available to handle a Call and a Call is available for routing, the Contact Center routes the Call to the Agent. This event occurs in to situations: (1) the Contact Center receives a new Call an Agent is available, (2) there is a Call in the Queue when an Agent becomes available. |
-| **CC Blocked Call** | The Contact Center blocked a new incoming Call. | When the Contact Center receives a new incoming Call, it may block the Call. In the real world, a Contact Center can block a Call for various reasons. In this simulation, the Contact Center blocks a Call only if the destination Queue is full and there is no Agent available to handle the Call (§6.1).<br/><br/>In this simulation, the Contact Center blocks the Call by applying a treatment, such as an announcement or busy signal, to the Caller. Upon receiving treatment, the Caller release the Call. |
-| **Agent Logged In** | An Agent logged in to start his work shift. | Every Agent starts his work shift by logging in. After logging in, the Agent must join a Queue and become *Ready* before he can handle Calls. Various Agent-related metrics may be measured against the Agent's full work shift. |
-| **Agent Joined Queue** | An Agent joined a Queue. | When an Agent joins a Queue, the Agent becomes listed on the Queue's roster, which contains all the Agents who may handle that Queue's Calls. After logging in, an Agent typilcally joins one or more Queues. Even when joined to a Queue, the Agent must enter the *Ready* state before he is available to handle Calls. |
-| **Agent Answered Call** | An Agent answered a Call. | An Agent answers a Call. This Event marks the beginning of a (voice) conversation between the Agent and the Caller. |
-| **Caller Released Call** | A Caller released a Call. | This Event ends the Call from the Caller's perspective. If an Agent handled the Call, the Agent continues to engage with the Call to complete Wrap-Up. |
-| **Agent Completed Wrap-Up** | An Agent completed the wrap-up activity. | After the Caller releases the Call, the Agent completes Wrap-Up activity. This Event marks the end of Wrap-Up. |
-| **Agent Requested Not Ready** | An Agent requested to become *Not Ready* | If an Agent is in *Alerting*, *Busy*, or in *Wrap-up* state, he cannot immediately become *Not Ready*. After this Event occurs, the Agent moves to *Not Ready* instead of *Ready* at the next available opportunity.<br/>This Event may occur, for example, when an Agent's break is scheduled to begin and the Agent is currently handling a Call. |
-| **Agent Became Not Ready** | An Agent became *Not Ready*. | An Agent became *Not Ready* and is unavailable to handle a Call. In a real-world contact center, an Agent may become *Not Ready* so that he can take a break, attend training, or otherwise disengage from handling Calls. The Agent remains joined to one or more Queues while in the *Not Ready* state. |
-| **Agent Became Ready** | An Agent made himself available to handle Calls. | An Agent became *Ready* and is available to handle a Call. This Event occurs, for example, after an Agent's break ends. The Agent must be joined to a Queue before he can become *Ready*. |
-| **Agent Left Queue** | An Agent left (unjoined) a Queue. |  After this Event, the Agent is no longer on the roster to handle Calls for that Queue.<br/>See also Note 2 below. |
-| **Shift Ended** | An Agent’s scheduled work shift ended | This Event marks the end of an Agent's *scheduled* shift, but not necessarily his *actual* shift, due to over time. See Note 3 below.<br/>When an Agent's scheduled shift ends, the Agent follows an end-of-shift procedure that involves completing any current Call handling activity, leaving all joined Queues, and logging out (§6.2). |
-| **Agent Logged Out** | An Agent logged out. | The Agent logged out and his actual shift ended. |
+Every Event in the Event History records its name, its Simulation Time, and its
+*sequence number* (§7.1). The “Recorded in Event History” column lists the further
+information that each Event records: its Actor, its Object (if any), and any other
+relevant information.
+
+| Event | Description | Recorded in Event History | Remarks |
+|---|---|---|---|
+| **CC Received Call** | The Contact Center received a new incoming Call. | Actor: Contact Center. Object: Call (identity). Also: destination Queue; the Caller's *patience*; the Call’s, *complexity*, *alertTime*, *wrapUpTime*. | Every Call begins with this Event. |
+| **CC Queued Call** | The Contact Center added the Call to a Queue. | Actor: Contact Center. Object: Call. Also: Queue. | When the Contact Center receives a new Call, if there is no Agent available to take the Call, the Contact Center adds the Call to its destination Queue, provided the Queue has not reached its *capacity*. |
+| **CC Routed Call** | The Contact Center selected an available Agent to handle the Call. | Actor: Contact Center. Object: Call. Also: Queue; selected Agent; the Call’s *talkTime*. | When an Agent is available to handle a Call and a Call is available for routing, the Contact Center routes the Call to the Agent. This Event occurs in two situations: (1) the Contact Center receives a new Call and an Agent is available, (2) there is a Call in the Queue when an Agent becomes available. |
+| **CC Blocked Call** | The Contact Center blocked a new incoming Call. | Actor: Contact Center. Object: Call. Also: Queue. | When the Contact Center receives a new incoming Call, it may block the Call. In the real world, a Contact Center can block a Call for various reasons. In this simulation, the Contact Center blocks a Call only if the destination Queue is full and there is no Agent available to handle the Call (§6.1).<br/><br/>In this simulation, the Contact Center blocks the Call by applying a treatment, such as an announcement or busy signal, to the Caller. Upon receiving treatment, the Caller releases the Call. |
+| **Agent Logged In** | An Agent logged in to start his work shift. | Actor: Agent. | Every Agent starts his work shift by logging in. After logging in, the Agent must join a Queue and become *Ready* before he can handle Calls. Various Agent-related metrics may be measured against the Agent's full work shift. |
+| **Agent Joined Queue** | An Agent joined a Queue. | Actor: Agent. Also: Queue. | When an Agent joins a Queue, the Agent becomes listed on the Queue's roster, which contains all the Agents who may handle that Queue's Calls. After logging in, an Agent typically joins one or more Queues. Even when joined to a Queue, the Agent must enter the *Ready* state before he is available to handle Calls. |
+| **Agent Answered Call** | An Agent answered a Call. | Actor: Agent. Object: Call. | An Agent answers a Call. This Event marks the beginning of a (voice) conversation between the Agent and the Caller. |
+| **Caller Released Call** | A Caller released a Call. | Actor: Caller. Object: Call. Also: Agent, if an Agent handled the Call. | This Event ends the Call from the Caller's perspective. If an Agent handled the Call, the Agent continues to engage with the Call to complete Wrap-up. |
+| **Agent Completed Wrap-Up** | An Agent completed the Wrap-up activity. | Actor: Agent. Object: Call. | After the Caller releases the Call, the Agent completes Wrap-up activity. This Event marks the end of Wrap-up. |
+| **Agent Requested Not Ready** | An Agent requested to become *Not Ready*. | Actor: Agent. | If an Agent is in *Alerting*, *Busy*, or in *Wrap-up* state, he cannot immediately become *Not Ready*. After this Event occurs, the Agent moves to *Not Ready* instead of *Ready* at the next available opportunity.<br/>This Event may occur, for example, when an Agent's break is scheduled to begin and the Agent is currently handling a Call. |
+| **Agent Became Not Ready** | An Agent became *Not Ready*. | Actor: Agent. | An Agent became *Not Ready* and is unavailable to handle a Call. In a real-world contact center, an Agent may become *Not Ready* so that he can take a break, attend training, or otherwise disengage from handling Calls. The Agent remains joined to one or more Queues while in the *Not Ready* state. |
+| **Agent Became Ready** | An Agent made himself available to handle Calls. | Actor: Agent. | An Agent became *Ready* and is available to handle a Call. This Event occurs, for example, after an Agent's break ends. The Agent must be joined to a Queue before he can become *Ready*. |
+| **Agent Left Queue** | An Agent left (unjoined) a Queue. | Actor: Agent. Also: Queue. | After this Event, the Agent is no longer on the roster to handle Calls for that Queue.<br/>See also Note 2 below. |
+| **Shift Ended** | An Agent’s scheduled work shift ended. | Actor: Agent. | This Event marks the end of an Agent's *scheduled* shift, but not necessarily his *actual* shift, due to overtime. See Note 3 below.<br/>When an Agent's scheduled shift ends, the Agent follows an end-of-shift procedure that involves completing any current Call handling activity, leaving all joined Queues, and logging out (§6.2). |
+| **Agent Logged Out** | An Agent logged out. | Actor: Agent. | The Agent logged out and his actual shift ended. |
 
 **Notes**
 
 1. This Event can happen immediately after CC Received Call if an Agent is available to
-   handle the Call. Alternatively, if the Call is in a Queue, the Event immediately
+   handle the Call. Alternatively, if the Call is in a Queue, the Event occurs immediately
    after an Agent becomes available. In either case, the Call has an associated
    destination Queue. When a Call is routed, it is removed from the Queue’s *calls* and
    does not remain in the Queue while *Alerting* (§5.2.2).
@@ -592,7 +597,7 @@ Activity State:
 - *Alerting* - The Contact Center has routed a Call to the Agent, but the Agent has not
   yet answered.
 - *Busy* - The Agent is currently handling a Call.
-- *Wrap-up* - The Agent is performing wrap-up activity. In this state, the
+- *Wrap-up* - The Agent is performing Wrap-up activity. In this state, the
   Agent is unable to handle a new Call.
 - *Not Ready* - The Agent is not ready to handle a Call (for example, on a
   break).
@@ -788,7 +793,7 @@ Notes:
 - *agent* - The Agent who answered the Call, if any.
 - *complexity* - A measure of the complexity of the Call as it affects the *talkTime*:
   the greater the *complexity*, the longer the Talk Time. If an Agent with *skill* 1.0
-  (the baseline) handles the Call, *talkTime* has a duration numerially equal to the
+  (the baseline) handles the Call, *talkTime* has a duration numerically equal to the
   *complexity*.
 - *alertTime* - The Alert Time of the Call, if an Agent is alerted.
 - *wrapUpTime* - The Wrap-up Time of the Call, if an Agent answers it.
