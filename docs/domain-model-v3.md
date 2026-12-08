@@ -388,16 +388,37 @@ determines every random value in the Replication.
 
 A planner uses the simulator to compare Scenarios, for example two Agent schedules for
 the same day. The comparison is meaningful only if a difference in results comes from a
-difference between the Scenarios, and not from different Calls arriving. Two rules follow.
+difference between the Scenarios, and not from different Calls arriving. Three rules follow.
 
-- **SIM-1. Repeatable.** A Scenario run with the same seed produces the same Event
-  History. {>> -dws- A Replication produces and Event History. A Scenario produces many Event Histories, one for each Replication. <<}
-- **SIM-2. Comparable.** Scenarios that have the same time frame and demand (§8.1, §8.2) have the same Call arrival times when run with the same seed, whatever their
-  other Parameters are. A change to Agent schedules, Queue settings, or distributions
-  never moves the arrival time of a Call. {>> -dws- This statement focuses on the Scenario.
-  It should also focus on the Replication. <<}
+- **SIM-1. Repeatable.** Two Replications of the same Scenario that have the same seed
+  produce the same Event History.
+- **SIM-2. Comparable.** Two Replications that have the same seed, and whose Scenarios have
+  the same time frame and demand (§8.1, §8.2), have the same Call arrival times, whatever
+  the Scenarios' other Parameters are. A change to Agent schedules, Queue settings, or
+  distributions never moves the arrival time of a Call.
+- **SIM-3. Same Calls.** A Call's random attributes (*patience*, *complexity*,
+  *alertTime*, and *wrapUpTime*; §5.1.1, §5.2.1.2) are determined by the Replication's
+  seed and the Call's position in the arrival order. Nothing that happens to the Call,
+  such as being routed, queued, blocked, or answered, changes them. Two Replications
+  that satisfy SIM-2, and whose Scenarios have the same distributions (§8.3, §8.4),
+  therefore assign each Call the same random attributes, whatever the Scenarios' Agent
+  schedules, Agent skills, and Queue capacity are.
 
-How the simulator achieves this is a design concern (§1.2).
+How the simulator achieves conformance to these rules is a design concern (§1.2).
+
+**Notes**
+
+- Rule SIM-2 is what allows paired comparison. For example, a simulation report may
+  compare Scenario A to Scenario B. The two Scenarios have the same number of
+  Replications, and each corresponding pair of Replications (Replication *i* in Scenario
+  A and Replication *i* in Scenario B) has the same seed, yielding the same Call arrival
+  times. The identical Call arrival times remove differing arrival times as a factor in
+  differing outcomes.
+- Rule SIM-3 extends SIM-2 to other Call or Call-related attributes and achieves a
+  similar goal: to remove differing values of these attributes, which could otherwise be
+  a factor in differing outcomes.
+- If two Scenarios differ in a distribution, SIM-3 does not say how the affected values
+  compare. That is a design concern (§1.2).
 
 ## 4. Events
 
@@ -408,8 +429,9 @@ simulation, it advances its clock in *Simulation Time*, which is distinct from
 Simulation Time.
 
 Events are the basis for all Metrics. Every Event is recorded in the Event History with
-the Simulation Time at which it occurred, its Actor, its Object (if any), and any other relevant information. All
-Metrics are defined in such a way that they can be obtained from the Event History (§9).
+the Simulation Time at which it occurred, its Actor, its Object (if any), and any other
+relevant information. All Metrics are defined in such a way that they can be obtained
+from the Event History (§9).
 
 **Important**: This rule imposes a requirement on the Event catalog: Every State change
 that a Metric could depend on must be caused by an Event, because a State change with no
@@ -419,7 +441,7 @@ indicates that the catalog is incomplete.
 
 | Event | Description | Remarks |
 |---|---|---|
-| **CC Received Call** | The Contact Center received a new incoming Call. | Every Call begins with this Event. |
+| **CC Received Call** | The Contact Center received a new incoming Call. | Every Call begins with this Event. The Event records the Call's *patience*, *complexity*, *alertTime*, and *wrapUpTime* (SIM-3), so that Metrics can group Calls by them. |
 | **CC Queued Call** | The Contact Center added the Call to a Queue. | When the Contact Center receives a new Call, if there is no Agent available to take the Call, the Contact Center adds the Call to its destination Queue, provided the Queue has not reached its *capabity*. |
 | **CC Routed Call** | The Contact Center selected an available Agent to handle the Call. | When an Agent is available to handle a Call and a Call is available for routing, the Contact Center routes the Call to the Agent. This event occurs in to situations: (1) the Contact Center receives a new Call an Agent is available, (2) there is a Call in the Queue when an Agent becomes available. |
 | **CC Blocked Call** | The Contact Center blocked a new incoming Call. | When the Contact Center receives a new incoming Call, it may block the Call. In the real world, a Contact Center can block a Call for various reasons. In this simulation, the Contact Center blocks a Call only if the destination Queue is full and there is no Agent available to handle the Call (§6.1).<br/><br/>In this simulation, the Contact Center blocks the Call by applying a treatment, such as an announcement or busy signal, to the Caller. Upon receiving treatment, the Caller release the Call. |
@@ -468,10 +490,10 @@ Every Entity has a unique identity, which is recorded in log messages and Event 
 A *Caller* is a person who makes a Call. In this domain model, a Caller makes exactly
 one Call to the Contact Center.
 
-A Caller’s behavior is controlled by one Attribute, *patience*, which is sampled from
-the *patienceDistribution* of the Call’s destination Queue (§5.2.2, §8.3). The
-*patience* attribute determines how long the Caller will wait before releasing a Queued
-Call.
+A Caller’s behavior is controlled by one Attribute, *patience*, which is sampled when
+the Call arrives from the *patienceDistribution* of the Call’s destination Queue
+(§5.2.2, §8.3). The *patience* attribute determines how long the Caller will wait before
+releasing a Queued Call.
 
 In this model, a Call ends only when its Caller releases it, which may happen in three
 different situations. First, when the Contact Center blocks the Call, it provides a
@@ -492,14 +514,14 @@ Call.
 
 **Notes**
 
-- *patience* matters only for a queued Call. The Caller releases a *Queued* Call
-  (Caller Released Call, *disposition* *Abandoned*) when *patience* has elapsed after the
-  *arrivedAt*, unless the Call is routed first. A Call that is routed or
-  Blocked on arrival never uses *patience*, so the model sets it only when the Call is
-  queued (§5.2.1.3).
-- A Caller cannot release an *Alerting* Call. This is mainly a simplifying assumption.
-  We assume that while the Call is *Alerting*, the Caller hears ringback, announcement, or other
-  treatment that indicates (to the Caller) that his Call will be answered shortly.
+- The simulator sets *patience* when the Contact Center receives the Caller's Call.
+  This behavior satisfies rule SIM-3 (§3.3).
+- The Caller releases a *Queued* Call (Caller Released Call, *disposition* *Abandoned*)
+  when *patience* has elapsed after the *arrivedAt*, unless the Call is routed first. A
+  Call that is routed or Blocked on arrival never uses *patience*.
+- A Caller cannot release an *Alerting* Call. This is a simplifying assumption. We
+  assume that while the Call is *Alerting*, the Caller hears ringback, announcement, or
+  other treatment that indicates (to the Caller) that his Call will be answered shortly.
 
 
 #### 5.1.2. Contact Center
@@ -535,7 +557,7 @@ An Agent conducts all his activity in a work shift, which has a scheduled start 
 
 An Agent *joins* one or more Queues. When an Agent joins a Queue, he can handle Calls received for that Queue. An Agent may *leave* (unjoin) a Queue.
 
-An Agent has state and attributes.
+An Agent has the attributes and state described below.
 
 ##### 5.1.3.2. Attributes and State
 
@@ -543,6 +565,10 @@ An Agent has state and attributes.
 
 - *identity* - A unique identifier for the Agent. This identifier can appear in log
   messages or simulation output. It may be used to generate per-Agent metrics.
+- *skill* - A positive number that represents a measure of the Agent's ability (*e.g.*
+  experience or training). In the simulation, Agent *skill* determines how efficiently
+  the Agent handles Calls, as measured by Talk Time. An Agent with *skill* 2.0 completes
+  a Call with half the Talk Time of an Agent with *skill* 1.0 (the baseline).
 - *queues* - The list of Queues the Agent has joined.
 - *sessionState* - A dynamic state attribute that tracks an Agent’s work availability. (See values below.)
 - *activityState* - A dynamic state attribute that tracks an Agent’s work activity. (See values below.)
@@ -725,7 +751,9 @@ Agent (details below). In the former case, the Call has an associated Agent; in 
 latter, it does not.
 
 Every Call has a destination Queue. The Queue is where the Call waits, if necessary, for
-an Agent (see note 2). The Queue also defines the roster of Agents who may answer the Call.
+an Agent (see note 2). The Queue also defines the roster of Agents who may answer the Call
+as well as the random distributions (§8.4) that determine the values of some of the Call's
+attributes (*complexity*, *alertTime*, *wrapUpTime*) and the Caller's *patience*.
 
 Calls are the basis for many key performance statistics, such as Average Speed of Answer
 (mean Wait Time) and Abandonment Rate. To facilitate these statistical measurements,
@@ -758,6 +786,14 @@ Notes:
 - *caller* - The Caller who placed the Call.
 - *queue* - The Call’s destination Queue.
 - *agent* - The Agent who answered the Call, if any.
+- *complexity* - A measure of the complexity of the Call as it affects the *talkTime*:
+  the greater the *complexity*, the longer the Talk Time. If an Agent with *skill* 1.0
+  (the baseline) handles the Call, *talkTime* has a duration numerially equal to the
+  *complexity*.
+- *alertTime* - The Alert Time of the Call, if an Agent is alerted.
+- *wrapUpTime* - The Wrap-up Time of the Call, if an Agent answers it.
+- *talkTime* - The Talk Time of the Call, if an Agent answers it: the *complexity*
+  divided by the *skill* of the *agent*.
 - *state* - The state of the Call. (See below.)
 - *arrivedAt* - When the Contact Center received the Call. The model assumes
   the Contact Center instantly processes new incoming Calls. Therefore, if the Call is
@@ -781,7 +817,15 @@ The Call's *state* can assume one of the following values:
 
 **Notes**:
 
-- This model assumes the Caller always releases the Call.
+- The random Attributes of a Call are *complexity*, *alertTime*, *wrapUpTime*, and the
+  Caller’s *patience* (§5.1.1). The simulator samples them and assigns them when the Call
+  arrives, even for a Call that never uses them, so that they do not depend on what
+  happens to the Call (SIM-3).
+- *talkTime* is not independently random. It combines the Call’s *complexity* (random)
+  with the Agent's *skill* (Scenario Parameter). Because it depends on the selected
+  Agent, the simulator can assign it only when the Call is routed.
+- The model assumes that *alertTime* and *wrapUpTime* are not affected by the Agent’s *skill*.
+- The model assumes the Caller always releases the Call.
   - Rationale: This assumption allows us to define a single event to end a call, which
     follows a consistent naming convention of `actor action [direct object]`.
 - The Call’s *state* ends at *Released*, but for a *Completed* Call, its record is
@@ -791,6 +835,16 @@ The Call's *state* can assume one of the following values:
   time between the Contact Center blocking the Call and the Caller releasing the call to
   be out of scope for metrics; therefore, we intentionally model the treatment time to
   be zero (§5.2.1.3).
+- The Call's attributes are part of the model, as they facilitate understanding and
+  discussion. However, Event History is authoritative for generating Metrics. For
+  example, *arrivedAt* is a Call attribute that records when the Contact Center received
+  the Call. The authoritative timestamp, however, is the timestamp recorded in the Event
+  History for the CC Received Call Event. Similarly, *talkTime* is a Call attribute, but
+  the authoritative value for Talk Time is computed from the Event History as the time
+  difference between the Agent Answered Call and the Caller Released Call Events.
+  Notwithstanding these observations, the model assumes the Call attribute values and
+  the Event History agree.
+
 
 ##### 5.2.1.3. State Transitions
 
@@ -815,11 +869,11 @@ Call State Transitions:
 
 | Current State | Event | Condition(s) | Actions | Next State |
 |---|---|---|---|---|
-| — (new Call) | CC Received Call | | Set *arrivedAt* / Set *queue* to the destination Queue | *Initial* |
-| *Initial* | CC Routed Call | an available Agent has joined the Call’s *queue* | Set *agent* / Set *alertedAt* | *Alerting* |
-| *Initial* | CC Queued Call | no available Agent; Queue is not full | Add Call to Queue’s *calls* / Set Caller’s *patience* | *Queued* |
+| — (new Call) | CC Received Call | | Set *arrivedAt* / Set *queue* to the destination Queue / Set *complexity*, *alertTime*, *wrapUpTime*, and the Caller’s *patience* | *Initial* |
+| *Initial* | CC Routed Call | an available Agent has joined the Call’s *queue* | Set *agent* / Set *alertedAt* / Set *talkTime* | *Alerting* |
+| *Initial* | CC Queued Call | no available Agent; Queue is not full | Add Call to Queue’s *calls* | *Queued* |
 | *Initial* | CC Blocked Call | no available Agent; Queue is full | | *Blocked* |
-| *Queued* | CC Routed Call | | Remove Call from Queue’s *calls* / Set *agent* / Set *alertedAt* | *Alerting* |
+| *Queued* | CC Routed Call | | Remove Call from Queue’s *calls* / Set *agent* / Set *alertedAt* / Set *talkTime* | *Alerting* |
 | *Queued* | Caller Released Call | | Remove Call from Queue’s *calls* / Set *releasedAt* / Set *disposition* to *Abandoned* | *Released* |
 | *Alerting* | Agent Answered Call | | Set *answeredAt* | *Connected* |
 | *Connected* | Caller Released Call | | Set *releasedAt* / Set *disposition* to *Completed* | *Released* |
@@ -835,10 +889,10 @@ Call State Transitions:
 - The table lists only Events that change the Call’s *state* or its record. What each
   Event does to the Agent is in 5.1; Agent Answered Call, Caller Released Call, and
   Agent Completed Wrap-Up appear in both tables.
-- When timed Events occur is set by the sampled durations: Agent Answered Call when
-  Alert Time has elapsed after the *alertedAt*, Caller Released Call from
-  *Connected* when Talk Time has elapsed after the *answeredAt*, and Agent
-  Completed Wrap-Up when Wrap-up Time has elapsed after the *releasedAt* (§5.2.2). Caller Released Call from *Queued* occurs when the Caller’s *patience* has
+- When timed Events occur is set by the Call’s durations: Agent Answered Call when
+  the *alertTime* has elapsed after the *alertedAt*, Caller Released Call from
+  *Connected* when the *talkTime* has elapsed after the *answeredAt*, and Agent
+  Completed Wrap-Up when the *wrapUpTime* has elapsed after the *releasedAt* (§5.2.1.2). Caller Released Call from *Queued* occurs when the Caller’s *patience* has
   elapsed after the *arrivedAt* (§5.1.1).
 - The last row is a self-transition on the final state. The Call’s *state* no longer
   changes after *Released*, but its record is not complete until the Agent finishes
@@ -947,14 +1001,15 @@ Replication:
 - *capacity* - The maximum number of Calls that can wait in the Queue: a non-negative
   integer or unlimited. Zero and unlimited are needed for validation against queueing
   theory (§10).
-- *alertTimeDistribution* - The probability distribution from which the Alert Time of
-  each Call routed from this Queue is sampled.
-- *talkTimeDistribution* - The probability distribution from which the Talk Time of
-  each answered Call to this Queue is sampled.
-- *wrapUpTimeDistribution* - The probability distribution from which the Wrap-up
-  Time of each answered Call to this Queue is sampled.
+- *alertTimeDistribution* - The probability distribution from which the *alertTime* of
+  each Call to this Queue is sampled.
+- *complexityDistribution* - The probability distribution from which the *complexity* of
+  each Call to this Queue is sampled. It is the distribution of Talk Time for an Agent
+  of baseline *skill*.
+- *wrapUpTimeDistribution* - The probability distribution from which the *wrapUpTime* of
+  each Call to this Queue is sampled.
 - *patienceDistribution* - The probability distribution from which the *patience* of
-  the Caller of each queued Call to this Queue is sampled (§5.1.1).
+  the Caller of each Call to this Queue is sampled (§5.1.1).
 
 Attributes that change during a Replication:
 
@@ -967,8 +1022,9 @@ Attributes that change during a Replication:
 - A Call leaves the Queue when the Contact Center routes it to an Agent (CC Routed Call),
   not when the Agent answers. An *Alerting* Call is therefore not in the Queue’s *calls*
   and does not count toward *capacity* or Queue Length (§6.1).
-- The Alert Time, Talk Time, and Wrap-up Time of each Call are sampled from this
-  Queue’s distributions. 5.2.1.3 says when each one takes effect.
+- The *alertTime*, *complexity*, *wrapUpTime*, and *patience* of each Call are sampled from
+  this Queue’s distributions when the Call arrives (SIM-3). Talk Time follows from the
+  *complexity* and the Agent’s *skill* (§5.2.1.2). 5.2.1.3 says when each one takes effect.
 
 ## 6. Policies
 
@@ -1208,7 +1264,7 @@ depend only on the time frame (§8.1) and *callVolume* (SIM-2).
 
 | Parameter | Meaning |
 |---|---|
-| *patienceDistribution* (per Queue) | The distribution from which each queued Caller’s *patience* is sampled (§5.1.1). It may be unlimited. |
+| *patienceDistribution* (per Queue) | The distribution from which each Caller’s *patience* is sampled when the Call arrives (§5.1.1). It may be unlimited. |
 
 *patience* is a Caller Attribute, but its distribution belongs to the Queue (§5.2.2).
 Caller patience usually differs by call type, so this keeps the model ready for
@@ -1221,7 +1277,7 @@ multiple Queues.
 | *identity* | The Queue’s unique identifier. |
 | *capacity* | A whole number (zero or more) or unlimited (§5.2.2, §10). |
 | *alertTimeDistribution* | The distribution of Alert Time. |
-| *talkTimeDistribution* | The distribution of Talk Time. |
+| *complexityDistribution* | The distribution of *complexity*: Talk Time for an Agent of baseline *skill* (§5.2.1.2). |
 | *wrapUpTimeDistribution* | The distribution of Wrap-up Time. |
 
 ### 8.5. Agents
@@ -1229,6 +1285,7 @@ multiple Queues.
 | Parameter | Meaning |
 |---|---|
 | *identity* | The Agent’s unique identifier. It also sets the order of simultaneous Agent Events (§7). |
+| *skill* | How fast the Agent handles Calls compared with a baseline Agent: a number greater than zero (§5.1.3.2). 1.0 is the baseline. |
 | *queues* | The Queues the Agent joins at login. |
 | *scheduledShiftStart* | When the Agent’s shift starts. It is not earlier than the *scheduledOpening*. |
 | *scheduledShiftEnd* | When the Agent’s shift ends. It is later than the *scheduledShiftStart* and not later than the *scheduledClosing*. (See Note 1) |
@@ -1249,7 +1306,7 @@ multiple Queues.
    that Queue has a *scheduledShiftEnd* equal to *scheduledClosing*. Such an Agent stays
    until the Queue is empty (STF-8), so the drain finishes. With bounded *patience*
    every Caller eventually abandons, so the rule does not apply. The distributions of
-   Alert Time, Talk Time, and Wrap-up Time must also give finite values. The simulator
+   *alertTime*, *complexity*, and *wrapUpTime* must also give finite values. The simulator
    rejects an invalid Scenario before the first Replication runs.
 
 The Scenario lists every Agent in the Contact Center’s *agents* (§5.1.2). The Staffing
@@ -1274,8 +1331,8 @@ families:
    measured AHT.
 
 These families cover the validation runs (§10): constant zero for Alert
-Time and Wrap-up Time, exponential for Talk Time and *patience*, and unlimited
-*patience*. Other families are added only when a need comes up.
+Time and Wrap-up Time, exponential for *complexity* and *patience*, and unlimited
+*patience*. Every Agent has *skill* 1.0 in the validation runs, so Talk Time equals *complexity*. Other families are added only when a need comes up.
 
 ### 8.7. Not Part of the Scenario
 
@@ -1618,7 +1675,7 @@ A user may define a Metric other than the Baseline Metrics, such as:
 
 A Custom Metric is a rule over the Scenario, the Event History, and a Period. It needs no new Entities, Events, or Attributes, because every State change that a Metric might depend on is caused by an Event (§4), so every such Metric is computable from the Event History. It yields Measurements and Ensemble Summaries exactly as a Baseline Metric does (§9.1).
 
-**Naming.** A parameter is named for what it configures (*callVolume*, *talkTimeDistribution*), and a Metric keeps its own name, so no Metric reuses a parameter's name. AHT includes Wrap-up Time, so it is not the mean of the Talk Time distribution.
+**Naming.** A parameter is named for what it configures (*callVolume*, *complexityDistribution*), and a Metric keeps its own name, so no Metric reuses a parameter's name. AHT includes Wrap-up Time, so it is not the mean of the *complexityDistribution*.
 ## 10. Validation (Erlang formulas, steady state, middle Intervals)
 
 This section covers concepts from queueing theory, a mathematical discipline that
@@ -1628,7 +1685,7 @@ mathematical formulas that describe the behavior of specific queueing models.
 The simulator does not use these formulas. However, they are useful for validation:
 under matching assumptions, the simulation’s results should agree with the formula’s
 predictions. For example, with Poisson arrivals, an unbounded Queue, no abandonment,
-zero Alert Time, zero Wrap-up Time, and exponential Talk Time, simulated results should
+zero Alert Time, zero Wrap-up Time, exponential Talk Time, and the same *skill* for every Agent, simulated results should
 match Erlang C. Erlang A additionally requires exponential Caller *patience*. Because
 the formulas describe steady state, the comparison uses the middle Intervals of a long
 run (§8.7).
@@ -1669,8 +1726,12 @@ There is only one Queue. (Therefore, an Agent joins only one Queue.)
 
 An Agent goes *Not Ready* only for a scheduled break (§6.2).
 
-Alert Time, Talk Time, and Wrap-up Time are sampled independently of each
-other, of the Caller’s *patience*, and of the Agent who answers the Call.
+A Call’s *alertTime*, *complexity*, and *wrapUpTime*, and the Caller’s *patience*, are
+sampled independently of each other.
+
+An Agent’s *skill* affects only Talk Time, through the Call’s *complexity* (§5.2.1.2).
+It does not affect Alert Time or Wrap-up Time, and it does not change during a
+Replication.
 
 All breaks are mandatory. The model does not support discretionary breaks.
 
@@ -1679,7 +1740,7 @@ The simulation supports only the Poisson arrival process for Calls.
 Per-Agent Occupancy and Utilization are not computed (§9.3.2).
 
 The parameters *patienceDistribution* (§8.3), *alertTimeDistribution*,
-*talkTimeDistribution*, and *wrapUpTimeDistribution* (§8.4) are constant for the whole
+*complexityDistribution*, and *wrapUpTimeDistribution* (§8.4) are constant for the whole
 day and do not vary by interval.
 
 ## 12. Open Questions
@@ -1689,3 +1750,10 @@ day and do not vary by interval.
   one continuous *Not Ready* period, and a Metric that needs each break separately
   could not be computed. Is that acceptable, or does the Event catalog need an Event for
   the start and end of a break?
+- **Skill beyond Talk Time.** *skill* now affects only Talk Time. Should it also scale
+  Wrap-up Time, or should wrap-up have its own Agent factor?
+- **Correlated Call Attributes.** *complexity*, *wrapUpTime*, and *patience* are
+  independent (§11). In a real contact center, a harder Call may also need more wrap-up
+  work or have a less patient Caller. Should the model allow correlation?
+- **Skill by Queue.** An Agent has one *skill*. With more than one Queue, an Agent may be
+  faster on some kinds of Call than on others.

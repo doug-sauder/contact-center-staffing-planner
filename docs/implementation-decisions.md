@@ -20,7 +20,7 @@ domain model does not refer to this document.
 | IMPL-007 | Break timing: due time, start, and end | STF-1 to STF-3 |
 | IMPL-008 | Back-to-back breaks do not pass through *Ready* | STF-4 |
 | IMPL-009 | A break that has not started is cancelled at shift end | STF-5 |
-| IMPL-010 | Random numbers: seeds and independent streams | SIM-1, SIM-2 |
+| IMPL-010 | Random numbers: seeds and independent streams | SIM-1, SIM-2, SIM-3 |
 
 ## IMPL-001. Deferred Not Ready request is held as a flag
 
@@ -135,7 +135,7 @@ Supports STF-5.
 
 ## IMPL-010. Random numbers: seeds and independent streams
 
-Supports SIM-1, SIM-2.
+Supports SIM-1, SIM-2, SIM-3.
 
 - A base seed is set on the Ensemble. Each Replication’s seed is derived from the base
   seed and the Replication’s index, so a Replication can be rerun on its own.
@@ -143,6 +143,14 @@ Supports SIM-1, SIM-2.
   the Replication’s seed. No Agent, Queue, or distribution setting can change how that
   stream is consumed, so Scenarios with the same time frame and demand get the same
   arrival times (SIM-2).
-- SIM-2 covers arrival times only. Aligning other random values between Scenarios, for
-  example by sampling patience for every Call and not only for queued Calls, is
-  possible but not required by any rule.
+- Each Call’s random Attributes (*patience*, *complexity*, *alertTime*, *wrapUpTime*) are
+  drawn when the Call arrives, for every Call whether or not it uses them, and are
+  keyed to the Call’s position in the arrival order, not to the order in which Events
+  happen (SIM-3). Each draw is a uniform random number per Attribute per Call, turned
+  into a value by the inverse CDF of the Queue’s distribution. When a Scenario changes
+  a distribution, a Call therefore keeps its place in that distribution (a Call that
+  was at the 90th percentile of *complexity* stays there) and only its value moves. An
+  unlimited *patience* uses no value, but its draw is still made so the others stay
+  aligned.
+- *talkTime* is not drawn. It is the Call’s *complexity* divided by the *skill* of the
+  Agent who is routed the Call, computed when the Call is routed.
