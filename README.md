@@ -19,7 +19,7 @@ Spreadsheet staffing formulas such as Erlang C assume steady-state behavior and 
 
 Early stage. The domain model is written and no code exists yet. The model defines the entities, events, state machines, and metric definitions that the implementation will follow.
 
-- [Domain model (v2)](docs/domain-model-v2.md)
+- [Domain model](docs/domain-model.md)
 
 The project uses [Spec-Kit](https://github.com/github/spec-kit) for spec-driven development: feature specs, plans, and tasks are derived from the domain model.
 
