@@ -26,7 +26,7 @@ A client (a planner, an analyst, or the future staffing planner) submits a Scena
 2. **Given** a completed Replication, **When** the Event History is examined, **Then** each Event carries its type, Simulation Time, a sequence number unique within the Replication, and the Entities it involved (ORD-1).
 3. **Given** a completed Replication, **When** the Event History is examined, **Then** every Call that arrived has exactly one final outcome (*Blocked*, *Abandoned*, or *Completed*), and every Agent who logged in has logged out.
 4. **Given** a Scenario with Calls still waiting at *scheduledClosing*, **When** the Replication runs, **Then** it continues past closing until all waiting Calls are resolved and all Agents are released (STF-8, STF-9).
-5. **Given** a completed Replication, **When** the Event History is examined, **Then** each Event also carries the information that the Event catalog (domain model Section 4) lists for its type. For example, CC Received Call records the destination Queue and the Call's *patience*, *complexity*, *alertTime*, and *wrapUpTime*, and CC Routed Call records the selected Agent and the Call's *talkTime*.
+5. **Given** a completed Replication, **When** the Event History is examined, **Then** each Event also carries the information that the Event catalog (domain model Section 4) lists for its type. For example, CC Received Call records the destination Queue and the Call's *patience*, *complexity*, *prescribedAlertTime*, and *requiredWrapUpTime*, and CC Routed Call records the selected Agent and the Call's *requiredTalkTime*.
 
 ---
 
@@ -36,7 +36,7 @@ A planner reruns the same Scenario with the same seed and expects an identical E
 
 **Why this priority**: Repeatability (SIM-1), comparability (SIM-2), and same Calls (SIM-3) are what make the simulator trustworthy for comparing Scenarios. They are model rules, not optional features.
 
-**Independent Test**: Run a Scenario twice with the same seed and compare Event Histories for equality. Run two Scenarios that differ only in Agent schedules (or Queue settings or distributions other than demand) with the same seed and compare the Call arrival times and each Call's *patience*, *complexity*, *alertTime*, and *wrapUpTime*.
+**Independent Test**: Run a Scenario twice with the same seed and compare Event Histories for equality. Run two Scenarios that differ only in Agent schedules (or Queue settings or distributions other than demand) with the same seed and compare the Call arrival times and each Call's *patience*, *complexity*, *prescribedAlertTime*, and *requiredWrapUpTime*.
 
 **Acceptance Scenarios**:
 
@@ -44,8 +44,8 @@ A planner reruns the same Scenario with the same seed and expects an identical E
 2. **Given** two Scenarios with the same time frame and *callVolume* but different Agent schedules, Queue settings, or distributions, **When** each is run with the same seed, **Then** every Call arrives at the same Simulation Time in both (SIM-2).
 3. **Given** an Ensemble with a base seed, **When** any single Replication is rerun on its own using its index, **Then** it reproduces the same Event History it produced within the Ensemble.
 4. **Given** two Replications of one Ensemble, **When** their Event Histories are compared, **Then** they differ (each Replication has a different seed).
-5. **Given** two Scenarios with the same time frame, *callVolume*, and distributions but different Agent schedules, Agent *skill* values, or Queue *capacity*, **When** each is run with the same seed, **Then** the Call in each arrival position has the same *patience*, *complexity*, *alertTime*, and *wrapUpTime* in both (SIM-3).
-6. **Given** the two Scenarios of the previous scenario, **When** a Call is answered by Agents of different *skill* in the two runs, **Then** its *talkTime* differs only through the *skill* values: *talkTime* equals *complexity* divided by *skill* in each.
+5. **Given** two Scenarios with the same time frame, *callVolume*, and distributions but different Agent schedules, Agent *skill* values, or Queue *capacity*, **When** each is run with the same seed, **Then** the Call in each arrival position has the same *patience*, *complexity*, *prescribedAlertTime*, and *requiredWrapUpTime* in both (SIM-3).
+6. **Given** the two Scenarios of the previous scenario, **When** a Call is answered by Agents of different *skill* in the two runs, **Then** its *requiredTalkTime* differs only through the *skill* values: *requiredTalkTime* equals *complexity* divided by *skill* in each.
 
 ---
 
@@ -70,7 +70,7 @@ A planner supplies Agent schedules (shift start and end, Queues to join, breaks 
 
 ### User Story 4 - Calls follow the Queueing Policy and Event Ordering (Priority: P1)
 
-Calls arrive as a Poisson process whose rate is constant within each Interval. Each Call is routed, queued, or blocked per the Queueing Policy; queued Callers may abandon when their patience runs out; answered Calls go through alerting, talk, and wrap-up, where Talk Time is the Call's complexity divided by the answering Agent's skill. Events at the same instant are processed in the order the domain model fixes (Section 7), so the Event History is unambiguous.
+Calls arrive as a Poisson process whose rate is constant within each Interval. Each Call is routed, queued, or blocked per the Queueing Policy; queued Callers may abandon when their patience runs out; answered Calls go through alerting, talk, and wrap-up, where the Call's *requiredTalkTime* is its *complexity* divided by the answering Agent's *skill*. Events at the same instant are processed in the order the domain model fixes (Section 7), so the Event History is unambiguous.
 
 **Why this priority**: The Call lifecycle and the fixed processing order determine every Call-based metric (Service Level, ASA, abandonment, blocking).
 
@@ -84,7 +84,7 @@ Calls arrive as a Poisson process whose rate is constant within each Interval. E
 4. **Given** the Events pending at one instant include a queued Call's patience expiry and an Agent becoming available, **When** the instant is processed, **Then** the Call is routed rather than abandoned (ORD-2, ORD-3). Because Call arrival times are random, a full Replication cannot be made to produce this coincidence; it is verified by presenting the coincident Events to the event-ordering logic directly (see Assumptions).
 5. **Given** the Events pending at one instant include a Call arrival and an Agent's shift start, **When** the instant is processed, **Then** the Agent is available to the Call (ORD-5). As with scenario 4, this is verified at the event-ordering level, not through random arrivals.
 6. **Given** an Erlang C, B, or A matching Scenario (every Agent at *skill* 1.0) run for enough Replications, **When** the Event Histories are queried, **Then** the Wait Time, blocking probability, and abandonment rate agree with the formulas within statistical tolerance.
-7. **Given** a Call with *complexity* c routed to an Agent with *skill* s, **When** the Call is answered, **Then** its Talk Time is c / s, and its Alert Time and Wrap-up Time are unaffected by s.
+7. **Given** a Call with *complexity* c routed to an Agent with *skill* s, **When** the Call is answered, **Then** its *requiredTalkTime* is c / s, and its *prescribedAlertTime* and *requiredWrapUpTime* are unaffected by s.
 
 ---
 
@@ -130,9 +130,9 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - An Agent whose shift starts and ends at the same instants as other Agents' events: processed by Agent identity (ORD-4).
 - An Agent whose Agent Joined Queue and break due time coincide never becomes available and receives no Call in between (ORD-3).
 - An Agent's Wrap-up ends at the instant a break becomes due: the Agent goes on the break and does not take a waiting Call.
-- Zero-length Alert Time, Wrap-up Time, or Talk Time (zero *alertTime*, *wrapUpTime*, or *complexity*): Events share an instant and are ordered by class and sequence number.
+- Zero-length alerting, talk, or wrap-up (zero *prescribedAlertTime*, *complexity*, or *requiredWrapUpTime*): Events share an instant and are ordered by class and sequence number.
 - A Call that is blocked, or routed on arrival, never uses its *patience*, but its *patience* and other sampled attributes are still set when it arrives and are recorded (SIM-3).
-- An Agent with *skill* other than 1.0: Talk Time is *complexity* divided by *skill*; Alert Time and Wrap-up Time are unchanged.
+- An Agent with *skill* other than 1.0: the Call's *requiredTalkTime* is *complexity* divided by *skill*; *prescribedAlertTime* and *requiredWrapUpTime* are unchanged.
 - An Agent released while *Alerting*, *Busy*, or in *Wrap-up*: leaves the Queue at once, finishes the Call, goes *Inactive* at end of Wrap-up, then logs out.
 - A break in progress when the shift ends before closing is cut short; its end Event is cancelled and leaves no trace (ORD-6).
 - A shift ending at closing while a break runs: the break runs to its end unless the Queue becomes empty first, in which case the Agent is released and the break cut short.
@@ -157,7 +157,7 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - **FR-005**: The engine MUST run the requested number of Replications of one Scenario, each with its own seed derived from the base seed and the Replication index, so that any Replication can be rerun on its own.
 - **FR-006**: The engine MUST produce the same Event History when the same Scenario is run with the same seed (SIM-1).
 - **FR-007**: The engine MUST produce the same Call arrival times for Scenarios that share the same time frame and *callVolume*, when run with the same seed, whatever their other Parameters (SIM-2).
-- **FR-024**: The engine MUST give each Call the same *patience*, *complexity*, *alertTime*, and *wrapUpTime* in any two Replications that have the same seed and whose Scenarios have the same time frame, *callVolume*, and distributions, whatever their Agent schedules, Agent *skill* values, and Queue *capacity* (SIM-3).
+- **FR-024**: The engine MUST give each Call the same *patience*, *complexity*, *prescribedAlertTime*, and *requiredWrapUpTime* in any two Replications that have the same seed and whose Scenarios have the same time frame, *callVolume*, and distributions, whatever their Agent schedules, Agent *skill* values, and Queue *capacity* (SIM-3).
 - **FR-008**: Replications MUST be independent of one another: the result of one Replication MUST NOT depend on whether or in what order other Replications ran.
 - **FR-009**: Each Replication MUST run until all Calls are resolved and all Agents have logged out, including the drain after *scheduledClosing*.
 
@@ -169,12 +169,12 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - **FR-013**: The engine MUST implement the Staffing Policy: login and joining at shift start; breaks due, started, deferred, queued back-to-back, and ended (STF-1 to STF-5); and shift end and release before and at closing (STF-6 to STF-10).
 - **FR-014**: The engine MUST process Events one at a time in the order fixed by Section 7: by class at the same instant, by Agent identity or Call arrival order within a class, with routing deferred until the instant has settled (ORD-1 to ORD-5).
 - **FR-015**: The engine MUST NOT record an Event that was cancelled before it took effect (ORD-6), and MUST NOT let a cancelled Event affect any later behavior.
-- **FR-016**: The engine MUST sample each Call's *complexity*, *alertTime*, and *wrapUpTime*, and the Caller's *patience*, when the Call arrives, from the Queue's *complexityDistribution*, *alertTimeDistribution*, *wrapUpTimeDistribution*, and *patienceDistribution*, independently of each other, for every Call whether or not it is later queued, routed, or answered. When a Call is routed, the engine MUST set its *talkTime* to its *complexity* divided by the *skill* of the selected Agent. *skill* MUST NOT affect *alertTime* or *wrapUpTime*.
+- **FR-016**: The engine MUST sample each Call's *complexity*, *prescribedAlertTime*, and *requiredWrapUpTime*, and the Caller's *patience*, when the Call arrives, from the Queue's *complexityDistribution*, *alertTimeDistribution*, *wrapUpTimeDistribution*, and *patienceDistribution*, independently of each other, for every Call whether or not it is later queued, routed, or answered. When a Call is routed, the engine MUST set its *requiredTalkTime* to its *complexity* divided by the *skill* of the selected Agent. *skill* MUST NOT affect *prescribedAlertTime* or *requiredWrapUpTime*.
 
 **Output**
 
 - **FR-017**: The engine's only output for a Replication MUST be its Event History. It MUST NOT compute or store metrics, summaries, or aggregates.
-- **FR-018**: Every Event in the Event History MUST carry its type, the Simulation Time at which it occurred, a sequence number unique within the Replication and increasing in processing order, its Actor, its Object (if any), the identity of each Entity it involved, and any further information that the Event catalog (domain model Section 4, "Recorded in Event History") lists for its type, including the sampled Call attributes on CC Received Call and the selected Agent and *talkTime* on CC Routed Call.
+- **FR-018**: Every Event in the Event History MUST carry its type, the Simulation Time at which it occurred, a sequence number unique within the Replication and increasing in processing order, its Actor, its Object (if any), the identity of each Entity it involved, and any further information that the Event catalog (domain model Section 4, "Recorded in Event History") lists for its type, including the sampled Call attributes on CC Received Call and the selected Agent and *requiredTalkTime* on CC Routed Call.
 - **FR-019**: The Event History MUST contain enough information that every Baseline Metric in domain model Section 9 can be computed from it together with the Scenario and measurement settings, with no information from the engine's internals.
 - **FR-020**: Each Event History MUST be identifiable by the Scenario (its *id*), the Replication index, and the Replication's seed, so that it can be matched to its Scenario and rerun.
 - **FR-021**: Event Histories MUST be stored durably in a form that supports ad hoc querying by Event type, Simulation Time, and Entity, and MUST remain available after the engine has finished.
@@ -190,7 +190,7 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - **Event**: A point-in-time occurrence that changes the State of one or more Entities (catalog in domain model Section 4).
 - **Call, Caller, Agent, Queue, Contact Center**: The simulated Entities with the attributes, states, and relationships defined in domain model Section 5. Their changes appear in the Event History as Events.
 - **Agent Schedule**: An Agent's identity, Queues, shift start and end, and breaks (start, duration, early-start allowance).
-- **Call attributes and Agent skill**: A Call has *patience*, *complexity*, *alertTime*, and *wrapUpTime*, sampled when it arrives, and a *talkTime* derived when it is routed. An Agent has a *skill*: a positive number, with 1.0 as the baseline, set by the Scenario (domain model 5.1.3.2, 5.2.1.2).
+- **Call attributes and Agent skill**: A Call has *patience*, *complexity*, *prescribedAlertTime*, and *requiredWrapUpTime*, sampled when it arrives, and a *requiredTalkTime* derived when it is routed. An Agent has a *skill*: a positive number, with 1.0 as the baseline, set by the Scenario (domain model 5.1.3.2, 5.2.1.2).
 
 ## Success Criteria
 
@@ -200,12 +200,12 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - **SC-002**: For pairs of Scenarios that differ only in Agent schedules, Queue settings, or non-demand distributions, the Call arrival times are identical for every Call in 100% of test runs.
 - **SC-003**: For every Replication in the verification suite, every Call has exactly one final outcome and every Agent who logged in has logged out; no Call or Agent is left unresolved.
 - **SC-004**: Each rule in the domain model that can be demonstrated by a small example (STF-1 to STF-10, ORD-1 to ORD-6, and the Queueing Policy rules) has at least one hand-checkable example whose Event History matches the rule exactly. Rules that depend on Events coinciding with a random Call arrival time (ORD-2, ORD-3, ORD-5) are demonstrated at the event-ordering level, not through a full Replication.
-- **SC-005**: In the validation runs of domain model Section 10 (Erlang B, C, and A), Event Histories from at least 100 Replications yield Wait Time, blocking, and abandonment results within 2% of the formula values in the middle Intervals.
+- **SC-005**: In the validation runs of domain model Section 10 (Erlang B, C, and A), the simulated results agree with the formula values in each middle Interval, judged statistically across Replications. For each metric (mean Wait Time, blocking probability, abandonment probability) and each middle Interval, the Replications give one estimate each; these are independent, so the sample mean and its standard error (sample standard deviation divided by the square root of the number of Replications R) give a confidence interval. The standard error is computed across Replications, never across the Calls within one Replication, because those Calls are correlated. The criterion has two parts: (a) the formula value lies within the confidence interval of the simulated mean (Student's t with R − 1 degrees of freedom), at a confidence level set so that the whole validation suite has a false-failure probability of at most 0.001 when the simulator is correct, that is, each of the K comparisons in the suite is tested at significance level 0.001 / K (Bonferroni); and (b) R is large enough that the half-width of that interval is at most 0.01 for a probability and at most 5% of the formula value for mean Wait Time, so that agreement is not due to a wide interval. R is at least 100 and is increased until (b) holds. The validation suite runs with a fixed base seed, so its outcome is reproducible (SIM-1). The response to a failure is described in the Assumptions.
 - **SC-006**: All Baseline Metrics of domain model Section 9 can be computed from stored Event Histories, the Scenario, and measurement settings alone, with no rerun and no engine involvement.
 - **SC-007**: A Scenario that violates any validation rule is rejected before any Replication runs in 100% of test cases, with a message that names the violated rule.
 - **SC-008**: A typical day (one Queue, 100 Agents, 48 half-hour Intervals, about 10,000 Calls) runs 100 Replications to completion in under 10 minutes on an ordinary workstation, so a planner can compare several Scenarios within one working session.
 - **SC-009**: A failure in one Replication leaves every previously completed Replication's Event History intact and queryable.
-- **SC-010**: For pairs of Replications with the same seed and the same time frame, *callVolume*, and distributions, that differ only in Agent schedules, Agent *skill* values, or Queue *capacity*, every Call has identical *patience*, *complexity*, *alertTime*, and *wrapUpTime* in 100% of test runs.
+- **SC-010**: For pairs of Replications with the same seed and the same time frame, *callVolume*, and distributions, that differ only in Agent schedules, Agent *skill* values, or Queue *capacity*, every Call has identical *patience*, *complexity*, *prescribedAlertTime*, and *requiredWrapUpTime* in 100% of test runs.
 
 ## Assumptions
 
@@ -213,12 +213,13 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - Scope matches the domain model's initial product: one Queue, inbound voice Calls only, Poisson arrivals only, breaks are the only reason for an Agent to go *Not Ready*, and distributions constant across the day (Section 11).
 - The engine records Events and does not compute metrics, summaries, confidence intervals, or Ensemble Summaries; those are separate downstream features (Sections 3.2 and 9).
 - Metric calculation, summarization, and the staffing planner are out of scope, as are user interfaces and Experiment management (running and comparing multiple Scenarios). A client can run an Experiment by calling the engine once per Scenario.
-- An Agent's *skill* affects only Talk Time, through the Call's *complexity*, and does not change during a Replication. A Call's *patience*, *complexity*, *alertTime*, and *wrapUpTime* are independent of each other (Section 11).
-- Open Questions in the domain model on *skill* beyond Talk Time, correlated Call attributes, and *skill* by Queue are unresolved. This spec follows Section 11.
+- An Agent's *skill* affects only a Call's *requiredTalkTime*, through the Call's *complexity*, and does not change during a Replication. A Call's *patience*, *complexity*, *prescribedAlertTime*, and *requiredWrapUpTime* are independent of each other (Section 11).
+- Open Questions in the domain model on *skill* beyond its effect on *requiredTalkTime*, correlated Call attributes, and *skill* by Queue are unresolved. This spec follows Section 11.
 - Per-Agent Occupancy and Utilization metrics are not required for this feature (Section 11), but the Event History retains the information to compute them later.
 - Execution settings (number of Replications, base seed) are supplied by the client with each request; if no seed is given, the client is told which seed was used so the run can be repeated.
 - Demand is always generated randomly; the Scenario has no way to supply Call arrival times, and replay of recorded arrivals is out of scope (a possible later advanced feature). Ties that depend on a random arrival time cannot be produced on demand, so how to exercise them (for example, a test seam on the event-ordering logic or the arrival source, kept outside the Scenario) is a design decision for the planning phase. The domain model is unchanged.
 - The specific storage format and query mechanism are design decisions for the planning phase. This spec requires only that Event Histories be durable, identifiable, and queryable by Event type, Simulation Time, and Entity.
+- **Response to a failed SC-005 validation.** A failure does not by itself show that the simulator is wrong; with a correct simulator it still occurs with probability at most 0.001 per suite. The response is: (1) reproduce the failure from its seed and record the metric, Interval, direction, and size of the gap in standard errors; (2) rerun with a second, pre-declared base seed and a larger R, without adjusting the significance level or the precision limits (drawing seeds until one passes would defeat the test); (3) treat the failure as a chance outlier only if it does not recur, and as a defect if it recurs on the independent seed, particularly if the gap persists in the same direction across Intervals or metrics. A defect may lie in the simulator, the formula implementation (Erlang A is numerically delicate), or the validation setup, including the warm-up in the middle Intervals and the zero Alert Time and Wrap-up Time conditions of domain model Section 10.
 - Simulation Time runs continuously with no daylight-saving adjustment (8.1).
 - The performance target in SC-008 is a planning-level expectation, not a contractual limit. The project constitution subordinates performance to correctness and simplicity at this stage.
 - Open Question 12 in the domain model (whether breaks need their own start and end Events) is unresolved. This spec follows the Event catalog as it stands. If the catalog changes, FR-018 and FR-019 apply to the new catalog.
