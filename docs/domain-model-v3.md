@@ -506,7 +506,7 @@ treatment (such as an announcement or busy signal) to the Caller, inducing the C
 release the Call. Second, when the Call remains in its Queue too long, as determined by
 the Caller’s *patience* attribute, the Caller releases the Call before it’s routed.
 Lastly, if the Call is answered, the Caller releases the Call after talking with the
-Agent at the end of the Talk Time. In this model, a Caller cannot release an Alerting
+Agent at the end of the *talkTime*. In this model, a Caller cannot release an Alerting
 Call.
 
 **Attributes**
@@ -572,8 +572,8 @@ An Agent has the attributes and state described below.
   messages or simulation output. It may be used to generate per-Agent metrics.
 - *skill* - A positive number that represents a measure of the Agent's ability (*e.g.*
   experience or training). In the simulation, Agent *skill* determines how efficiently
-  the Agent handles Calls, as measured by Talk Time. An Agent with *skill* 2.0 completes
-  a Call with half the Talk Time of an Agent with *skill* 1.0 (the baseline).
+  the Agent handles Calls, as measured by *talkTime*. An Agent with *skill* 2.0 completes
+  a Call with half the *talkTime* of an Agent with *skill* 1.0 (the baseline).
 - *queues* - The list of Queues the Agent has joined.
 - *sessionState* - A dynamic state attribute that tracks an Agent’s work availability. (See values below.)
 - *activityState* - A dynamic state attribute that tracks an Agent’s work activity. (See values below.)
@@ -792,12 +792,12 @@ Notes:
 - *queue* - The Call’s destination Queue.
 - *agent* - The Agent who answered the Call, if any.
 - *complexity* - A measure of the complexity of the Call as it affects the *talkTime*:
-  the greater the *complexity*, the longer the Talk Time. If an Agent with *skill* 1.0
+  the greater the *complexity*, the longer the *talkTime*. If an Agent with *skill* 1.0
   (the baseline) handles the Call, *talkTime* has a duration numerically equal to the
   *complexity*.
 - *alertTime* - The Alert Time of the Call, if an Agent is alerted.
 - *wrapUpTime* - The Wrap-up Time of the Call, if an Agent answers it.
-- *talkTime* - The Talk Time of the Call, if an Agent answers it: the *complexity*
+- *talkTime* - The amount of time an Agent needs to spend in conversation with the Caller, if an Agent answers it: the *complexity*
   divided by the *skill* of the *agent*.
 - *state* - The state of the Call. (See below.)
 - *arrivedAt* - When the Contact Center received the Call. The model assumes
@@ -1009,7 +1009,7 @@ Replication:
 - *alertTimeDistribution* - The probability distribution from which the *alertTime* of
   each Call to this Queue is sampled.
 - *complexityDistribution* - The probability distribution from which the *complexity* of
-  each Call to this Queue is sampled. It is the distribution of Talk Time for an Agent
+  each Call to this Queue is sampled. It is the distribution of *Call.talkTime* for an Agent
   of baseline *skill*.
 - *wrapUpTimeDistribution* - The probability distribution from which the *wrapUpTime* of
   each Call to this Queue is sampled.
@@ -1028,7 +1028,7 @@ Attributes that change during a Replication:
   not when the Agent answers. An *Alerting* Call is therefore not in the Queue’s *calls*
   and does not count toward *capacity* or Queue Length (§6.1).
 - The *alertTime*, *complexity*, *wrapUpTime*, and *patience* of each Call are sampled from
-  this Queue’s distributions when the Call arrives (SIM-3). Talk Time follows from the
+  this Queue’s distributions when the Call arrives (SIM-3). *talkTime* follows from the
   *complexity* and the Agent’s *skill* (§5.2.1.2). 5.2.1.3 says when each one takes effect.
 
 ## 6. Policies
@@ -1282,7 +1282,7 @@ multiple Queues.
 | *identity* | The Queue’s unique identifier. |
 | *capacity* | A whole number (zero or more) or unlimited (§5.2.2, §10). |
 | *alertTimeDistribution* | The distribution of Alert Time. |
-| *complexityDistribution* | The distribution of *complexity*: Talk Time for an Agent of baseline *skill* (§5.2.1.2). |
+| *complexityDistribution* | The distribution of *complexity*: *Call.talkTime* for an Agent of baseline *skill* (§5.2.1.2). |
 | *wrapUpTimeDistribution* | The distribution of Wrap-up Time. |
 
 ### 8.5. Agents
@@ -1337,7 +1337,7 @@ families:
 
 These families cover the validation runs (§10): constant zero for Alert
 Time and Wrap-up Time, exponential for *complexity* and *patience*, and unlimited
-*patience*. Every Agent has *skill* 1.0 in the validation runs, so Talk Time equals *complexity*. Other families are added only when a need comes up.
+*patience*. Every Agent has *skill* 1.0 in the validation runs, so *talkTime* equals *complexity*. Other families are added only when a need comes up.
 
 ### 8.7. Not Part of the Scenario
 
@@ -1690,7 +1690,7 @@ mathematical formulas that describe the behavior of specific queueing models.
 The simulator does not use these formulas. However, they are useful for validation:
 under matching assumptions, the simulation’s results should agree with the formula’s
 predictions. For example, with Poisson arrivals, an unbounded Queue, no abandonment,
-zero Alert Time, zero Wrap-up Time, exponential Talk Time, and the same *skill* for every Agent, simulated results should
+zero Alert Time, zero Wrap-up Time, exponential *complexity*, and the same *skill* for every Agent, simulated results should
 match Erlang C. Erlang A additionally requires exponential Caller *patience*. Because
 the formulas describe steady state, the comparison uses the middle Intervals of a long
 run (§8.7).
@@ -1734,7 +1734,7 @@ An Agent goes *Not Ready* only for a scheduled break (§6.2).
 A Call’s *alertTime*, *complexity*, and *wrapUpTime*, and the Caller’s *patience*, are
 sampled independently of each other.
 
-An Agent’s *skill* affects only Talk Time, through the Call’s *complexity* (§5.2.1.2).
+An Agent’s *skill* affects only *talkTime*, through the Call’s *complexity* (§5.2.1.2).
 It does not affect Alert Time or Wrap-up Time, and it does not change during a
 Replication.
 
@@ -1755,7 +1755,7 @@ day and do not vary by interval.
   one continuous *Not Ready* period, and a Metric that needs each break separately
   could not be computed. Is that acceptable, or does the Event catalog need an Event for
   the start and end of a break?
-- **Skill beyond Talk Time.** *skill* now affects only Talk Time. Should it also scale
+- **Skill beyond *talkTime*.** *skill* now affects only *talkTime*. Should it also scale
   Wrap-up Time, or should wrap-up have its own Agent factor?
 - **Correlated Call Attributes.** *complexity*, *wrapUpTime*, and *patience* are
   independent (§11). In a real contact center, a harder Call may also need more wrap-up
