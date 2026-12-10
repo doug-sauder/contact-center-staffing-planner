@@ -6,9 +6,9 @@
 
 **Status**: Draft
 
-**Input**: User description: "Build the core simulation engine: given a Scenario (Parameters, Staffing Policy, Agent schedules), run Replications and write each Replication's Event History as the only output, so that metrics can be computed later by query. Domain semantics are defined in docs/domain-model-v3.md; implementation constraints are in docs/implementation-decisions.md."
+**Input**: User description: "Build the core simulation engine: given a Scenario (Parameters, Staffing Policy, Agent schedules), run Replications and write each Replication's Event History as the only output, so that metrics can be computed later by query. Domain semantics are defined in docs/domain-model.md; implementation constraints are in docs/implementation-decisions.md."
 
-Terms in capitals (Scenario, Replication, Event History, Queue, Agent, Call, and so on) have the meanings given in `docs/domain-model-v3.md` (the "domain model"). Rule IDs (STF-n, ORD-n, SIM-n, AGT-n) refer to that document. The domain model governs: where this spec and the domain model disagree, the domain model is correct.
+Terms in capitals (Scenario, Replication, Event History, Queue, Agent, Call, and so on) have the meanings given in `docs/domain-model.md` (the "domain model"). Rule IDs (STF-n, ORD-n, SIM-n, AGT-n) refer to that document. The domain model governs: where this spec and the domain model disagree, the domain model is correct.
 
 ## User Scenarios & Testing
 
@@ -209,7 +209,7 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 
 ## Assumptions
 
-- The domain model (`docs/domain-model-v3.md`) is the authority for behavior. The implementation decisions (`docs/implementation-decisions.md`) are inputs to design planning, not to this spec, and bind the design only as they carry out domain model rules.
+- The domain model (`docs/domain-model.md`) is the authority for behavior. The implementation decisions (`docs/implementation-decisions.md`) are inputs to design planning, not to this spec, and bind the design only as they carry out domain model rules.
 - Scope matches the domain model's initial product: one Queue, inbound voice Calls only, Poisson arrivals only, breaks are the only reason for an Agent to go *Not Ready*, and distributions constant across the day (Section 11).
 - The engine records Events and does not compute metrics, summaries, confidence intervals, or Ensemble Summaries; those are separate downstream features (Sections 3.2 and 9).
 - Metric calculation, summarization, and the staffing planner are out of scope, as are user interfaces and Experiment management (running and comparing multiple Scenarios). A client can run an Experiment by calling the engine once per Scenario.

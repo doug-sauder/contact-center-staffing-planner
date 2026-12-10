@@ -1,7 +1,7 @@
 # Implementation Decisions: Contact Center Simulator
 
 **Status: historical and advisory.** This document records design discussions held while
-the domain model (domain-model-v3.md) was taking shape. It is a source of implementation
+the domain model (domain-model.md) was taking shape. It is a source of implementation
 ideas, not a specification. Each entry describes one way to carry out a domain model
 rule. Better alternatives are welcome, and an entry may be set aside without being
 formally revoked.
@@ -19,7 +19,7 @@ How to read it:
 - **Not in the domain model.** These ideas are not part of the domain model, because they
   do not change what the simulated contact center does or what a metric means (domain
   model 1.3). A design document may take them as input or replace them.
-- **Status.** Each entry carries a status that reflects its fit with domain-model-v3.md
+- **Status.** Each entry carries a status that reflects its fit with domain-model.md
   when the entry was last reviewed (2026-12-09):
   - *Current*: consistent with the domain model.
   - *Revised*: updated for a change in the domain model.
