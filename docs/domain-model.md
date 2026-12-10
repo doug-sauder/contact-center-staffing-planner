@@ -1,3 +1,14 @@
+---
+title: Domain Model - Contact Center Simulator
+version: 0.1.0
+status: baseline            # draft | baseline | approved | superseded
+baseline-date: 2026-12-09
+approved-by: null           # set at 1.0.0
+approved-date: null         # set at 1.0.0
+owner: Doug Sauder
+supersedes: domain-model-v3 (v1 and v2 removed; see git history)
+---
+
 # Discrete-Event Simulation Model: Contact Center Simulator
 
 ## 1. Purpose, Scope, and Conventions
@@ -1764,3 +1775,27 @@ day and do not vary by interval.
   work or have a less patient Caller. Should the model allow correlation?
 - **Skill by Queue.** An Agent has one *skill*. With more than one Queue, an Agent may be
   faster on some kinds of Call than on others.
+
+## Document Control
+
+**Status values.** *draft*: under active change, not yet reviewed. *baseline*: reviewed and
+adequate to build on, but not yet validated by a completed feature; changes are expected and
+are made by pull request to `main`. *approved*: validated by a completed feature; changes
+follow full semantic versioning. *superseded*: replaced by a later version.
+
+**Version numbers.** Major: a change that invalidates existing specs or implementations.
+Minor: an addition that does not. Patch: a clarification or correction with no change in
+meaning. Versions before 1.0.0 may include breaking changes in minor releases.
+
+**Release tags.** Each version is tagged `domain-model/<version>` on the merge commit.
+To read an earlier version: `git show domain-model/<version>:docs/domain-model.md`.
+
+**Gate to 1.0.0.** Feature 001 (core simulation engine) is complete; its spec, plan, and
+implementation are consistent with this document; no open questions remain in Section 12
+that affect 001; no model changes were made in the final phase of 001.
+
+### Revision History
+
+| Version | Date       | Status   | Summary                                                                 |
+|---------|------------|----------|-------------------------------------------------------------------------|
+| 0.1.0   | 2026-12-09 | baseline | First canonical revision. Renamed from domain-model-v3.md; v1 and v2 removed. |
