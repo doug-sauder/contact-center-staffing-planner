@@ -50,6 +50,12 @@ Takes a valid Scenario and a number of Replications, runs them, and writes one d
 
 Not useful to an end user on its own. It is the foundation the other features depend on.
 
+Decisions:
+
+- **[Decided]** The Event History is stored as one columnar file (Parquet) per Replication, with the Scenario, seed, and a schema version in the file metadata. The engine maintains no database. Reasons: the Event History is append-only and metrics are aggregations over a few columns, which columnar storage handles best; Replications are independent, so parallel runs do not contend over a shared store; and embedded engines such as DuckDB can query the files directly, which supports ad hoc and custom metrics. JSON is an optional export, not the stored form. A catalog (which Scenario, Ensemble, and Replication each file belongs to, plus cached standard metrics) belongs in 002 and is rebuilt from the files if lost.
+
+Open details for the 001 spec: how to lay out Events that record different fields (one wide table with nullable columns, or a table per Event type), and whether to write at the end of each Replication or in row groups as it runs. Settle both with the sample queries in section 7 before building 001.
+
 ### 4.2. Feature 002: Metrics and reporting (not yet specified)
 
 Turns stored Event Histories into answers a planner can use.
@@ -85,19 +91,20 @@ These do not belong to the domain model, and none is yet assigned to a feature s
 |---|---|
 | **API and interfaces** | The domain model (1.2) excludes APIs and file formats. 001 requires only programmatic invocation. A public API for submitting Scenarios and retrieving results needs a home, probably as part of 002, or a separate feature if it grows. |
 | **Scenario authoring** | How a planner creates a Scenario (file, form, import from a WFM system). Out of scope for 001. |
-| **Storage and retention** | 001 requires durable, queryable storage (FR-021). Retention, size, and cost for large Ensembles are not addressed. |
+| **Storage and retention** | 001 requires durable, queryable storage (FR-021). Retention, size, and cost for large Ensembles are not addressed. Format and database decided in 4.1 (Parquet files, no engine database); retention is open. |
 | **Authentication and multi-user use** | Not addressed. Relevant once the API is exposed. |
 | **Forecast input** | Call Volume per Interval is an input. Producing it from history is out of scope. |
 
 ## 6. Suggested sequence
 
 1. **Finish and build 001.** Before building, check that the storage format chosen for the Event History is adequate for 002's queries (see section 7).
-2. **Specify 002** once the first Event Histories exist, so its spec rests on real data. Answer the four **[Decide]** questions in 4.2 first.
+2. **Specify 002** once the first Event Histories exist, so its spec rests on real data. Answer the four **[Decide]** questions in 4.2 first (the storage format is decided in 4.1).
 3. **Revisit 003** after 002 delivers reports a planner actually uses.
 
 ## 7. Risks
 
-- **Storage fit.** If the Event History format makes common queries slow or awkward, 002 is expensive to build. Mitigation: before 001 is done, write a few real metric queries (Service Level per Interval, Queue Length over time) against a sample Event History.
+- **Storage fit.** If the Event History format makes common queries slow or awkward, 002 is expensive to build. Mitigation: before 001 is done, write a few real metric queries (Service Level per Interval, Queue Length over time) against a sample Event History, in the chosen format (see 4.1).
+- **Format lock-in.** Changing the Event History format after Event Histories exist forces a migration. Mitigation: store a schema version with every file, and keep the format decision (4.1) separate from the query mechanism (4.2) so either can change.
 - **Metric definitions drift.** If 002 defines a metric differently from domain model 9.3, results will disagree with the Erlang validation (domain model 10). Mitigation: the domain model governs; 002 cites metric definitions rather than restating them.
 - **Scope creep into 001.** Pressure to add "just one metric" to the engine undermines the Event-History-only design (FR-017). Mitigation: keep metrics in 002.
 - **API shape set too early.** FR-023 requires only programmatic invocation. A public API designed before 002 exists may need rework.
