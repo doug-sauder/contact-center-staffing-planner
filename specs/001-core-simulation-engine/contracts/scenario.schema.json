@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scenario.schema.json",
+  "title": "Scenario",
+  "description": "Structure of a Scenario file. Cross-field rules (shift and break placement, termination rule, unique identities) are checked by the engine and reported with their domain-model rule numbers; this schema documents structure only.",
+  "type": "object",
+  "required": ["id", "timeFrame", "queue", "callVolume", "agents"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "timeFrame": {
+      "type": "object",
+      "required": ["scheduledOpening", "intervalLengthMinutes", "intervalCount"],
+      "additionalProperties": false,
+      "properties": {
+        "scheduledOpening": { "type": "string", "description": "Local date and time, no zone: YYYY-MM-DDTHH:MM[:SS]", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?$" },
+        "intervalLengthMinutes": { "type": "number", "exclusiveMinimum": 0 },
+        "intervalCount": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "queue": {
+      "type": "object",
+      "required": ["identity", "capacity", "patienceDistribution", "alertTimeDistribution", "complexityDistribution", "wrapUpTimeDistribution"],
+      "additionalProperties": false,
+      "properties": {
+        "identity": { "type": "string", "minLength": 1 },
+        "capacity": { "description": "Whole number >= 0, or null for unlimited.", "type": ["integer", "null"], "minimum": 0 },
+        "patienceDistribution": { "$ref": "#/$defs/distributionWithUnlimited" },
+        "alertTimeDistribution": { "$ref": "#/$defs/distribution" },
+        "complexityDistribution": { "$ref": "#/$defs/distribution" },
+        "wrapUpTimeDistribution": { "$ref": "#/$defs/distribution" }
+      }
+    },
+    "callVolume": {
+      "description": "Expected Calls per Interval; one value per Interval.",
+      "type": "array",
+      "items": { "type": "number", "minimum": 0 }
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["identity", "skill", "queues", "scheduledShiftStart", "scheduledShiftEnd", "breaks"],
+        "additionalProperties": false,
+        "properties": {
+          "identity": { "type": "string", "minLength": 1 },
+          "skill": { "type": "number", "exclusiveMinimum": 0 },
+          "queues": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "scheduledShiftStart": { "$ref": "#/$defs/localDateTime" },
+          "scheduledShiftEnd": { "$ref": "#/$defs/localDateTime" },
+          "breaks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["scheduledStart", "durationMinutes", "earlyStartAllowanceMinutes"],
+              "additionalProperties": false,
+              "properties": {
+                "scheduledStart": { "$ref": "#/$defs/localDateTime" },
+                "durationMinutes": { "type": "number", "exclusiveMinimum": 0 },
+                "earlyStartAllowanceMinutes": { "type": "number", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "localDateTime": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?$" },
+    "distribution": {
+      "oneOf": [
+        { "type": "object", "required": ["family", "value"], "additionalProperties": false,
+          "properties": { "family": { "const": "constant" }, "value": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "required": ["family", "mean"], "additionalProperties": false,
+          "properties": { "family": { "const": "exponential" }, "mean": { "type": "number", "exclusiveMinimum": 0 } } },
+        { "type": "object", "required": ["family", "mean", "standardDeviation"], "additionalProperties": false,
+          "properties": { "family": { "const": "lognormal" }, "mean": { "type": "number", "exclusiveMinimum": 0 }, "standardDeviation": { "type": "number", "minimum": 0 } } }
+      ]
+    },
+    "distributionWithUnlimited": {
+      "oneOf": [
+        { "$ref": "#/$defs/distribution" },
+        { "type": "object", "required": ["family"], "additionalProperties": false,
+          "properties": { "family": { "const": "unlimited" } } }
+      ]
+    }
+  },
+  "x-notes": "All durations in distributions are seconds. Break and interval lengths are minutes. Execution settings (replications, base seed) are not part of the Scenario."
+}
