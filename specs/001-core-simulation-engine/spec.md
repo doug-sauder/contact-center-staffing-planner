@@ -10,6 +10,13 @@
 
 Terms in capitals (Scenario, Replication, Event History, Queue, Agent, Call, and so on) have the meanings given in `docs/domain-model.md` (the "domain model"). Rule IDs (STF-n, ORD-n, SIM-n, AGT-n) refer to that document. The domain model governs: where this spec and the domain model disagree, the domain model is correct.
 
+## Clarifications
+
+### Session 2026-12-10
+
+- Q: Should the Event History be one table or one table per Event type? → A: One table, one row per Event, with a nullable column for each field that applies to only some Event types.
+- Q: If one Replication fails partway, should the engine stop the Ensemble or continue? → A: Continue running the remaining Replications and report which failed and why.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Run an Ensemble and obtain Event Histories (Priority: P1)
@@ -177,8 +184,8 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - **FR-018**: Every Event in the Event History MUST carry its type, the Simulation Time at which it occurred, a sequence number unique within the Replication and increasing in processing order, its Actor, its Object (if any), the identity of each Entity it involved, and any further information that the Event catalog (domain model Section 4, "Recorded in Event History") lists for its type, including the sampled Call attributes on CC Received Call and the selected Agent and *requiredTalkTime* on CC Routed Call.
 - **FR-019**: The Event History MUST contain enough information that every Baseline Metric in domain model Section 9 can be computed from it together with the Scenario and measurement settings, with no information from the engine's internals.
 - **FR-020**: Each Event History MUST be identifiable by the Scenario (its *id*), the Replication index, and the Replication's seed, so that it can be matched to its Scenario and rerun.
-- **FR-021**: Event Histories MUST be stored durably in a form that supports ad hoc querying by Event type, Simulation Time, and Entity, and MUST remain available after the engine has finished.
-- **FR-022**: Each Replication's Event History MUST be written as a unit when that Replication completes, so that a failure in one Replication does not lose or corrupt others already completed.
+- **FR-021**: Event Histories MUST be stored durably, one columnar file per Replication, in a form that supports ad hoc querying by Event type, Simulation Time, and Entity, and MUST remain available after the engine has finished. The engine MUST NOT require or maintain a database. The Event History is a single table with one row per Event, ordered by sequence number; fields that apply to only some Event types are nullable columns of that table. The file metadata MUST include the Scenario, the Replication's seed and index, and a schema version.
+- **FR-022**: Each Replication's Event History MUST be written as a unit when that Replication completes, so that a failure in one Replication does not lose or corrupt others already completed. A failed Replication MUST NOT leave a partial or misleading file, and MUST NOT stop the remaining Replications: the engine MUST continue with them and report, for each failed Replication, its index, its seed, and the reason.
 - **FR-023**: The engine MUST be invocable programmatically, so that other software (such as the staffing planner) can submit a Scenario and execution settings and obtain a reference to the resulting Event Histories.
 
 ### Key Entities
@@ -186,7 +193,7 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - **Scenario**: A complete, identified set of Parameter values (time frame, demand, Queue settings and distributions, Agent schedules and *skill*). Applies unchanged to every Replication in an Ensemble.
 - **Execution Settings**: The number of Replications and the base seed. Not part of the Scenario.
 - **Ensemble / Replication**: A set of Replications of one Scenario; each Replication has an index and a seed and produces exactly one Event History.
-- **Event History**: The ordered record of one Replication: every Event, with type, Simulation Time, sequence number, Actor, Object, and involved Entities. The engine's only output.
+- **Event History**: The ordered record of one Replication, held as one table with one row per Event: type, Simulation Time, sequence number, Actor, Object, and involved Entities, plus nullable columns for type-specific fields. The engine's only output.
 - **Event**: A point-in-time occurrence that changes the State of one or more Entities (catalog in domain model Section 4).
 - **Call, Caller, Agent, Queue, Contact Center**: The simulated Entities with the attributes, states, and relationships defined in domain model Section 5. Their changes appear in the Event History as Events.
 - **Agent Schedule**: An Agent's identity, Queues, shift start and end, and breaks (start, duration, early-start allowance).
@@ -204,7 +211,7 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - **SC-006**: All Baseline Metrics of domain model Section 9 can be computed from stored Event Histories, the Scenario, and measurement settings alone, with no rerun and no engine involvement.
 - **SC-007**: A Scenario that violates any validation rule is rejected before any Replication runs in 100% of test cases, with a message that names the violated rule.
 - **SC-008**: A typical day (one Queue, 100 Agents, 48 half-hour Intervals, about 10,000 Calls) runs 100 Replications to completion in under 10 minutes on an ordinary workstation, so a planner can compare several Scenarios within one working session.
-- **SC-009**: A failure in one Replication leaves every previously completed Replication's Event History intact and queryable.
+- **SC-009**: A failure in one Replication leaves every other Replication's Event History intact and queryable, whether it completed before or after the failure, and the failed Replication is reported with its index, seed, and reason.
 - **SC-010**: For pairs of Replications with the same seed and the same time frame, *callVolume*, and distributions, that differ only in Agent schedules, Agent *skill* values, or Queue *capacity*, every Call has identical *patience*, *complexity*, *prescribedAlertTime*, and *requiredWrapUpTime* in 100% of test runs.
 
 ## Assumptions
@@ -218,7 +225,7 @@ An analyst or client who defines their own metrics reads the stored Event Histor
 - Per-Agent Occupancy and Utilization metrics are not required for this feature (Section 11), but the Event History retains the information to compute them later.
 - Execution settings (number of Replications, base seed) are supplied by the client with each request; if no seed is given, the client is told which seed was used so the run can be repeated.
 - Demand is always generated randomly; the Scenario has no way to supply Call arrival times, and replay of recorded arrivals is out of scope (a possible later advanced feature). Ties that depend on a random arrival time cannot be produced on demand, so how to exercise them (for example, a test seam on the event-ordering logic or the arrival source, kept outside the Scenario) is a design decision for the planning phase. The domain model is unchanged.
-- The specific storage format and query mechanism are design decisions for the planning phase. This spec requires only that Event Histories be durable, identifiable, and queryable by Event type, Simulation Time, and Entity.
+- The storage format is decided in `docs/product-concept.md` 4.1: one Parquet file per Replication, no engine database, and JSON only as an optional export. A catalog of which files belong to which Scenario, Ensemble, and Replication belongs to a later feature (002) and can be rebuilt from the files. The query mechanism is not part of this feature.
 - **Response to a failed SC-005 validation.** A failure does not by itself show that the simulator is wrong; with a correct simulator it still occurs with probability at most 0.001 per suite. The response is: (1) reproduce the failure from its seed and record the metric, Interval, direction, and size of the gap in standard errors; (2) rerun with a second, pre-declared base seed and a larger R, without adjusting the significance level or the precision limits (drawing seeds until one passes would defeat the test); (3) treat the failure as a chance outlier only if it does not recur, and as a defect if it recurs on the independent seed, particularly if the gap persists in the same direction across Intervals or metrics. A defect may lie in the simulator, the formula implementation (Erlang A is numerically delicate), or the validation setup, including the warm-up in the middle Intervals and the zero Alert Time and Wrap-up Time conditions of domain model Section 10.
 - Simulation Time runs continuously with no daylight-saving adjustment (8.1).
 - The performance target in SC-008 is a planning-level expectation, not a contractual limit. The project constitution subordinates performance to correctness and simplicity at this stage.

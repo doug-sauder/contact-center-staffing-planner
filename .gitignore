@@ -11,6 +11,8 @@ Desktop.ini
 # Local notes and untracked documents
 local
 dws-local
+# for reviewing and editing documents with tracked changes  
+*.odt
 
 # --- Coding agents ---
 .claude
