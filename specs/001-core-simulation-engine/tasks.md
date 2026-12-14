@@ -1,0 +1,306 @@
+---
+
+description: "Task list for Core Simulation Engine"
+---
+
+# Tasks: Core Simulation Engine
+
+**Input**: Design documents from `/specs/001-core-simulation-engine/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/ (`scenario.schema.json`, `event-history-schema.md`, `engine-interface.md`), quickstart.md. Domain rules (STF-n, ORD-n, SIM-n, 8.x, 5.x) are in `docs/domain-model.md`; implementation decisions (IMPL-nnn) are in `docs/implementation-decisions.md`. Read the rule text there before implementing a task that cites it.
+
+**Tests**: INCLUDED. The constitution (principle II) requires test-first for deterministic logic: write the test, run it, see it fail, then implement. Stochastic behavior (arrival statistics, Erlang B/C/A) gets statistical tests written after a first implementation runs. Statistical tests carry the JUnit tag `statistical` and run only under `./gradlew statisticalTest`.
+
+**Organization**: Tasks are grouped by user story. All stories are in one Gradle module; all paths are relative to the repository root.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependency on an incomplete task)
+- **[Story]**: US1 to US6, from spec.md
+- Java package root: `src/main/java/ccsim/` (abbreviated `main/` below); tests: `src/test/java/ccsim/` (abbreviated `test/`)
+
+## Story map (from spec.md)
+
+| Story | Title | Priority |
+|---|---|---|
+| US1 | Run an Ensemble and obtain Event Histories | P1 (MVP) |
+| US2 | Reproduce and compare Replications | P1 |
+| US3 | Agents follow the Staffing Policy | P1 |
+| US4 | Calls follow the Queueing Policy and Event Ordering | P1 |
+| US5 | Reject invalid Scenarios before running | P2 |
+| US6 | Query the Event History for ad hoc metrics | P2 |
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Gradle project, dependencies, quality gates
+
+- [ ] T001 Create the Gradle (Kotlin DSL) project: `settings.gradle.kts` (root name `ccsim`), `build.gradle.kts`, and the Gradle wrapper pinned to 9.1 or later (JDK 25 support). Set the Java toolchain to 25. Create empty source roots `src/main/java/ccsim/` and `src/test/java/ccsim/` with the package folders from plan.md (`scenario`, `random`, `arrivals`, `time`, `history`, `engine`, `run`, `cli`; tests: `unit`, `scenarios`, `property`, `statistical`, `queries`).
+- [ ] T002 In `build.gradle.kts` add runtime dependencies `org.apache.parquet:parquet-hadoop` (plus the minimal Hadoop client classes it needs), `com.fasterxml.jackson.core:jackson-databind`, `info.picocli:picocli`; and test dependencies JUnit 5, AssertJ, `net.jqwik:jqwik`, `org.duckdb:duckdb_jdbc`, `org.apache.commons:commons-math3`. Use current stable versions that run on Java 25.
+- [ ] T003 [P] In `build.gradle.kts` configure `-Xlint:all -Werror` for `compileJava` and `compileTestJava`, Checkstyle (config in `config/checkstyle/checkstyle.xml`), and SpotBugs, all wired into `check`. No suppressed errors.
+- [ ] T004 [P] In `build.gradle.kts` configure the `test` task to exclude JUnit tag `statistical`, add a `statisticalTest` task that runs only that tag, and configure the shadow/fat-JAR so `./gradlew build` produces a runnable `build/libs/ccsim.jar` with `ccsim.cli.Main` as main class. Add a placeholder `Main` class if needed so the JAR builds.
+- [ ] T005 [P] Add a CI workflow `.github/workflows/build.yml` that runs `./gradlew build` on JDK 25 (compile with warnings as errors, Checkstyle, SpotBugs, tests excluding `statistical`).
+- [ ] T006 [P] Add `.gitignore` entries for `build/`, `.gradle/`, `out/` (keep existing entries; `.odt` files must stay uncommitted).
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: Scenario model, time, randomness, scheduler and event-history plumbing that every story needs
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete
+
+### Tests first (write, run, see fail)
+
+- [ ] T007 [P] Unit test `test/unit/SimTimeTest.java`: offset to time-of-day conversion `(scheduledOpening + offset_us) mod 24 h`; time-of-day to offset `(t − scheduledOpening) mod 24 h` (opening 22:00, shift start 02:00 gives 4 h); for *scheduledShiftEnd* and *scheduledClosing* an offset of 0 reads as 24 h; whole-microsecond handling.
+- [ ] T008 [P] Unit test `test/unit/SeedDerivationTest.java`: Replication seed is a pure function of (base seed, index); different indices give different seeds; named stream seeds (per-Interval arrival stream, one stream per Call attribute) are pure functions of (Replication seed, stream name/index) and distinct from each other; known-answer values pinned so a change is noticed.
+- [ ] T009 [P] Unit test `test/unit/NormalQuantileTest.java`: inverse standard normal CDF (Wichura AS241) against reference values at 0.5, 0.975, 0.999, 1e-10 and symmetry.
+- [ ] T010 [P] Unit test `test/unit/SamplerTest.java`: inverse-CDF sampling consumes exactly one uniform per value; Constant returns its value; Exponential `-mean·ln(1−u)`; Lognormal built from mean and standard deviation (derive μ and σ of the underlying normal) with standard deviation 0 giving the constant mean; Unlimited gives `+Infinity`; every sampled duration is rounded to a whole microsecond as required by the Event History contract.
+- [ ] T011 [P] Unit test `test/unit/SchedulerTest.java`: entries pop ordered by (time, class, tiebreak, insertion order); cancelled entries are skipped and never returned; cancelling after pop is a no-op; ties with equal keys keep insertion order.
+
+### Implementation
+
+- [ ] T012 [P] Create the Scenario records in `main/scenario/Scenario.java`: `Scenario(id, timeFrame, queue, callVolume, agents)`, `TimeFrame(scheduledOpening, intervalLength, intervalCount)`, `QueueSpec(identity, capacity, patienceDistribution, alertTimeDistribution, complexityDistribution, wrapUpTimeDistribution)` with `capacity` an integer ≥ 0 or `null` for unlimited, `AgentSpec(identity, skill, queues, scheduledShiftStart, scheduledShiftEnd, breaks)`, `BreakSpec(scheduledStart, duration, earlyStartAllowance)`. Immutable records; scheduled times held as times of day (no date, no zone); *intervalLength* is a whole number of seconds. Field names as in `contracts/scenario.schema.json`.
+- [ ] T013 [P] Create the sealed `Distribution` interface in `main/scenario/Distribution.java` with records `Constant(value)`, `Exponential(mean)`, `Lognormal(mean, standardDeviation)`, `Unlimited()`. Constraints are enforced by the validator (US5), not here.
+- [ ] T014 [P] Implement `main/time/SimTime.java` (makes T007 pass): offset ↔ time-of-day conversions in microseconds, `scheduledClosing` offset, the 24 h reading of offset 0 for end times.
+- [ ] T015 [P] Implement `main/random/NormalQuantile.java` (Wichura AS241; makes T009 pass).
+- [ ] T016 [P] Implement `main/random/SeedDerivation.java` (makes T008 pass): a fixed 64-bit mixing function (for example SplitMix64) deriving the Replication seed from (base seed, index) and named stream seeds from (Replication seed, stream id). Record the chosen function in a class comment, because changing it changes every result.
+- [ ] T017 Implement `main/random/Sampler.java` (makes T010 pass; depends on T013, T015): one uniform draw per sampled value, inverse-CDF for each family, results rounded to whole microseconds.
+- [ ] T018 [P] Implement `main/scenario/ScenarioReader.java`: Jackson JSON → `Scenario`, strict on unknown fields and missing required fields (missing field is an error, never a default, FR-001), canonical key order available for writing the Scenario back as JSON for file metadata. Parse errors raise `ScenarioException` (create `main/scenario/ScenarioException.java` holding a list of violation messages, each with rule tag, what is wrong and what to do). Structure per `contracts/scenario.schema.json`. Depends on T012, T013.
+- [ ] T019 [P] Implement `main/history/EventType.java`: enum of the 15 Events in the domain-model catalog with their exact names (for example `CC Received Call`), the actor type of each, and which entity columns each populates (table "Population by Event" in `contracts/event-history-schema.md`).
+- [ ] T020 [P] Implement `main/engine/Scheduler.java` (makes T011 pass): priority queue over entries `(time: long µs offset, class: 1..7, tiebreak, insertionOrder, payload, cancelled)` with a cancellation handle; ordering classes per data-model.md "Ordering classes (ORD-2)"; no randomness in tie-breaks (ORD-4).
+- [ ] T021 Implement `main/history/EventBuffer.java`: primitive column arrays (long `seq`, `offset_us`; time-of-day derived; dictionary indices for strings; nullable per-type columns with null flags or sentinel handled explicitly; doubles for the five attribute columns), growable, one row per Event, `seq` starting at 1 and increasing in processing order (ORD-1). Test it in `test/unit/EventBufferTest.java` first (rows round-trip, nulls preserved, `+Infinity` patience preserved and distinct from null). Depends on T019.
+
+**Checkpoint**: Foundation ready. User story work can begin.
+
+---
+
+## Phase 3: User Story 1 - Run an Ensemble and obtain Event Histories (Priority: P1) 🎯 MVP
+
+**Goal**: Given a Scenario and execution settings, run Replications and write one Parquet Event History per Replication, with a coherent life for every Call and every Agent.
+
+**Independent Test**: Run a small Scenario (one Queue, a few Agents with shifts and a break, modest Call Volume) for several Replications. Each yields one file; every Call is received then exactly one of blocked, abandoned, or answered-and-completed; every Agent who logged in has logged out.
+
+### Tests for User Story 1 (write first, see fail)
+
+- [ ] T022 [P] [US1] Unit test `test/unit/PoissonCallSourceTest.java`: with a fixed seed, arrivals lie in `[0, scheduledClosing)` offsets only (ORD-5, half-open); zero *callVolume* gives no arrivals; an Interval's arrivals depend only on its own stream; each Call carries four sampled attributes consuming exactly one draw from each attribute stream (FR-016).
+- [ ] T023 [P] [US1] Unit test `test/unit/ParquetEventWriterTest.java`: write an `EventBuffer`, read back with DuckDB JDBC; column names, types and nullability match `contracts/event-history-schema.md` (INT64, TIME micros not UTC-adjusted, dictionary STRING, DOUBLE); file metadata keys `ccsim.schema_version` (0), `ccsim.engine_version`, `ccsim.scenario_id`, `ccsim.scenario`, `ccsim.base_seed`, `ccsim.replication_index`, `ccsim.seed`; file written to a temporary name then renamed; a writer failure leaves no partial file (FR-022).
+- [ ] T024 [P] [US1] Scenario test `test/scenarios/BasicDayTest.java`: tiny hand-checkable Scenario using the test `CallSource` seam (R-9) with fixed Calls and Constant distributions (one Agent, one Call): assert the exact Event sequence from login to logout, `seq` 1..n, `offset_us` and `time_of_day` values, and that the five Call attribute columns are populated only on the Events named in the contract.
+- [ ] T025 [P] [US1] Property test `test/property/LifecycleInvariantsTest.java` (jqwik): over random valid small Scenarios, every Call has exactly one final outcome (*Blocked*, *Abandoned* or *Completed*), every Agent who logged in logged out, `seq` strictly increasing, `offset_us` non-decreasing (SC-003). Create a small jqwik generator for valid Scenarios in `test/property/ScenarioGenerators.java`.
+- [ ] T026 [P] [US1] Integration test `test/scenarios/EnsembleRunTest.java`: `Ccsim.runEnsemble` with 5 Replications writes `rep-00000.parquet` to `rep-00004.parquet`, each with its Scenario id, replication index and seed in the metadata; the report lists 5 successes; the output directory is created if missing; an existing file of the same name is replaced.
+- [ ] T027 [P] [US1] Integration test `test/scenarios/FailureIsolationTest.java`: inject a failure into Replication 2 of 5 through a test hook; assert the other four files are intact and readable, no file (and no temporary file) exists for index 2, and the report names the index, seed and reason, and says the Replication can be rerun with `rerun` (FR-022, SC-009).
+
+### Implementation for User Story 1
+
+- [ ] T028 [P] [US1] Implement `main/arrivals/CallSource.java` (interface: next planned Call as `(arrivalOffset, callId, callerId, patience, complexity, prescribedAlertTime, requiredWrapUpTime)`; the only extension point, used by tests, R-9).
+- [ ] T029 [US1] Implement `main/arrivals/PoissonCallSource.java` (makes T022 pass; depends on T016, T017, T028): Poisson process with rate *callVolume*[i] / *intervalLength* in Interval i from that Interval's own stream; each Call draws exactly one value from each of the four attribute streams (patience, complexity, alert time, wrap-up time); Call identity is the 1-based arrival index; arrivals only in `[0, scheduledClosing)`.
+- [ ] T030 [P] [US1] Implement `main/engine/AgentState.java`: `sessionState` (*Logged Out*, *Logged In*), `activityState` (*Inactive*, *Ready*, *Not Ready*, *Alerting*, *Busy*, *Wrap-up*), `readySince`, `notReadyPending`, `logoutPending`, `currentCall`, `breakState`, `waitingBreaks` per data-model.md section 2. An impossible transition raises an internal error (defect, never recorded as an Event, R-8).
+- [ ] T031 [P] [US1] Implement `main/engine/CallQueue.java`: FIFO of *Queued* Calls, roster of Agents, capacity check; membership changes update both sides in one function (IMPL-006).
+- [ ] T032 [US1] Implement `main/history/ParquetEventWriter.java` (makes T023 pass; depends on T021): Parquet schema per `contracts/event-history-schema.md`, key-value metadata, write to a temporary name in the output directory then atomic rename.
+- [ ] T033 [US1] Implement `main/engine/ContactCenter.java` baseline behavior (depends on T020, T021, T028, T030, T031): receive a Call (class 7) and record `CC Received Call` with the four attributes; route to the longest-idle Ready Agent (`CC Routed Call` with `required_talk_time_s` = complexity ÷ skill, then alerting for the prescribed alert time, then `Agent Answered Call`); queue when none is available and the Queue is not full (`CC Queued Call`); block only when the Queue is full (`CC Blocked Call`, then Caller released); abandonment at patience expiry (class 6) with the abandonment token cancelled on answer (ORD-6); `Caller Released Call` at the end of Talk Time (class 1); `Agent Completed Wrap-Up` (class 3). The exact rules, including settle-step deferral (class 5), are completed and verified in US4.
+- [ ] T034 [US1] Implement `main/engine/Staffing.java` baseline behavior (depends on T030, T031): schedule each Agent's shift start (login, join Queue) and shift end (leave Queue, shift ended, logout) as class-4 entries; breaks and the release rules are completed and verified in US3.
+- [ ] T035 [US1] Implement `main/engine/ReplicationRunner.java` (depends on T029, T033, T034, T032): run one Replication from opening until the Scheduler is empty (all Calls resolved and all Agents logged out, including the drain after closing, FR-009), then write the file. Takes a `CallSource` through a package-visible overload (R-9) and a failure-injection hook for T027. Makes T024 and T025 pass.
+- [ ] T036 [P] [US1] Implement `main/run/RunReport.java` per data-model.md section 4 (`scenario_id`, `base_seed`, `requested`, `succeeded`, `failed`, and per Replication `index`, `seed`, `status`, `path`, `event_count`, `error`, `duration_s`) with JSON output (`run-report.json`).
+- [ ] T037 [US1] Implement `main/run/EnsembleRunner.java` (depends on T035, T036): run Replications 0..N−1 in order, each with a seed from `SeedDerivation`, each isolated (a failure is caught, recorded with index, seed and reason, and the loop continues); creates the output directory; writes `rep-NNNNN.parquet`; optionally writes `run-report.json` in the directory. Structured log records (`java.util.logging`) per Ensemble and per Replication with inputs, seed, event count, outcome and duration. Makes T026 and T027 pass.
+- [ ] T038 [US1] Implement the public entry points in `main/Ccsim.java`: `loadScenario(Path)` and `loadScenario(String)` (reader only for now; the validator is wired in by T056), `runEnsemble(scenario, replications, baseSeed, outputDir)`, an overload without `baseSeed` that picks one and states it in the report, and `runReplication(scenario, seed, outputFile)`. Signatures per `contracts/engine-interface.md`.
+- [ ] T039 [P] [US1] Implement the CLI in `main/cli/Main.java` (picocli): subcommands `run SCENARIO.json --replications N [--seed S] --out DIR [--report NAME] [--force]` and `rerun SCENARIO.json --seed REPLICATION_SEED --out FILE.parquet [--force]` (`validate` arrives in US5); `run` refuses a non-empty `--out` and `rerun` refuses an existing file without `--force`; with `--force` only files the command writes are replaced; `--report` must be a plain file name (a path separator is a usage error); exit codes 0, 2, 3 as in the contract (exit 1 arrives with US5). Test in `test/unit/CliTest.java` (write first).
+
+**Checkpoint**: US1 is functional: Scenario in, Parquet files out, coherent lives, failure isolation. Rules are only baseline until US3 and US4.
+
+---
+
+## Phase 4: User Story 2 - Reproduce and compare Replications (Priority: P1)
+
+**Goal**: Same Scenario and seed gives identical tables (SIM-1); Scenarios differing only in non-demand settings see identical arrivals (SIM-2) and identical Call attributes (SIM-3).
+
+**Independent Test**: Run the same Scenario twice with the same seed and compare tables; run two Scenarios differing only in Agent schedules, *skill* or *capacity* with the same seed and compare CC Received Call rows.
+
+### Tests for User Story 2
+
+- [ ] T040 [P] [US2] Test `test/scenarios/ReproducibilityTest.java`: run the same Scenario and base seed twice into two directories; read both files with DuckDB and assert the tables are identical (not the bytes, which include the engine version); assert the Replication seed equals the one stored in file metadata and that `rerun`-style `Ccsim.runReplication` from that seed reproduces Replication k exactly (FR-005, SC-001).
+- [ ] T041 [P] [US2] Test `test/scenarios/ComparabilityTest.java`: for pairs of Scenarios differing only in (a) Agent shift ends, (b) Agent *skill*, (c) Queue *capacity*, (d) Agent breaks, run with the same seed; assert every CC Received Call row has identical `offset_us`, `patience_s`, `complexity_s`, `prescribed_alert_time_s`, `required_wrap_up_time_s` (SC-002, SC-010). Include a case where *capacity* changes cause Calls to be blocked, which must not shift later Calls' attributes.
+- [ ] T042 [P] [US2] Test `test/scenarios/ReplicationIndependenceTest.java`: Replication k's table is identical whether run alone, first, last, or after a failed Replication (FR-008).
+- [ ] T043 [P] [US2] Property test `test/property/DeterminismTest.java` (jqwik): for random valid Scenarios and seeds, two runs give identical tables.
+
+### Implementation for User Story 2
+
+- [ ] T044 [US2] Run T040 to T043 against the US1 implementation. Fix any defect they expose in `main/random/`, `main/arrivals/PoissonCallSource.java` or the engine: no wall-clock reads, no iteration over hash-ordered collections where order matters (use insertion-ordered or sorted structures), each Call consumes exactly one draw from each attribute stream whether or not it is later blocked or abandoned.
+- [ ] T045 [P] [US2] Statistical test `test/statistical/ArrivalStatisticsTest.java` (tag `statistical`): across many Replications, arrival counts per Interval have mean *callVolume*[i] and variance close to the mean (Poisson), and inter-arrival times within an Interval are consistent with exponential at the Interval's rate; tolerance by a stated confidence level, documented in the test.
+- [ ] T046 [P] [US2] Statistical test `test/statistical/AttributeDistributionTest.java` (tag `statistical`): sampled *patience*, *complexity*, *prescribedAlertTime* and *requiredWrapUpTime* match their configured Constant, Exponential and Lognormal mean and standard deviation.
+
+**Checkpoint**: US1 and US2 pass: results are reproducible and comparable.
+
+---
+
+## Phase 5: User Story 3 - Agents follow the Staffing Policy (Priority: P1)
+
+**Goal**: Agents follow STF-1 to STF-10: login and joining at shift start; breaks due, started, deferred, queued back-to-back and ended; shift end and release before and at closing.
+
+**Independent Test**: One focused Scenario per rule using the test `CallSource` seam; assert the exact Events.
+
+### Tests for User Story 3 (write first, see fail)
+
+One test class per group, each with one method per rule and a comment naming the rule. Read the rule text in `docs/domain-model.md` (and IMPL-001, IMPL-002, IMPL-008 in `docs/implementation-decisions.md`) before writing.
+
+- [ ] T047 [P] [US3] `test/scenarios/StaffingShiftStartTest.java`: shift start gives `Agent Logged In` then `Agent Joined Queue`, then the Agent is Ready (STF-1, STF-2); Agent with *scheduledShiftStart* = opening logs in at offset 0.
+- [ ] T048 [P] [US3] `test/scenarios/StaffingBreakTest.java`: break due while Ready gives `Agent Became Not Ready` at the due time and `Agent Became Ready` at its end (STF-3); break due while on a Call or in Wrap-up gives `Agent Requested Not Ready` and the break starts after Wrap-up (STF-4, IMPL-001); *earlyStartAllowance* lets an idle Agent start early; break due while another break is pending or in progress is queued back-to-back (STF-5, IMPL-008).
+- [ ] T049 [P] [US3] `test/scenarios/StaffingShiftEndTest.java`: shift end before closing releases the Agent after the current Call and Wrap-up (`Agent Left Queue`, `Shift Ended`, `Agent Logged Out`; STF-6, STF-7, IMPL-002); an Agent whose shift ends at closing stays until no Calls are waiting, then leaves (STF-8 to STF-10); shift end while on a break.
+- [ ] T050 [P] [US3] Property test `test/property/AgentStateInvariantsTest.java` (jqwik): every Agent's Events follow the lifecycle in domain model 5.2.1.3 (logged in, joined, … left, logged out); no Agent is Alerting or Busy while Not Ready; breaks never overlap in time.
+
+### Implementation for User Story 3
+
+- [ ] T051 [US3] Complete `main/engine/Staffing.java` (depends on T047 to T049): shift start and end entries, break due, break start with `earlyStartAllowance`, pending-Not-Ready flag, deferred break start after Wrap-up, `waitingBreaks` back-to-back handling, break end, release rules before and at closing, with the class-4 sub-ranking from data-model.md (break end, login and join, break due, shift end and release) and Agent-identity tie-break.
+- [ ] T052 [US3] Update `main/engine/AgentState.java` and `main/engine/ContactCenter.java` so Wrap-up completion, Talk Time end and Queue-empty events hand control to `Staffing` for pending breaks and pending logout (IMPL-001, IMPL-002) without recording any Event for a transition that did not happen. Makes T047 to T050 pass.
+
+**Checkpoint**: US3 complete: STF-1 to STF-10 each have a hand-checked example (SC-004).
+
+---
+
+## Phase 6: User Story 4 - Calls follow the Queueing Policy and Event Ordering (Priority: P1)
+
+**Goal**: Routing on arrival, queueing, blocking, longest-idle Agent, FIFO Calls (6.1); coincident Events processed in the order of ORD-1 to ORD-6; results agree with Erlang B, C and A.
+
+**Independent Test**: Hand-checkable Scenarios (capacity zero, no Agents, unlimited patience with a closing Agent, Constant distributions) with exact Events, plus statistical comparison with Erlang reference formulas.
+
+### Tests for User Story 4 (write first, see fail)
+
+- [ ] T053 [P] [US4] `test/scenarios/QueueingPolicyTest.java`: capacity 0 with no free Agent blocks every Call; Call arriving with a Ready Agent is routed immediately and never queued; blocking only when the Queue is full; longest-idle Agent selected (equal `readySince` falls back to Agent identity, ORD-4); FIFO Call selection; Agent unavailable (Not Ready) does not receive Calls; unlimited patience Calls wait until an Agent at closing serves them (8.5 Note 3).
+- [ ] T054 [P] [US4] `test/scenarios/EventOrderingTest.java` (uses the `CallSource` seam, R-9): one method per rule, with Events placed at the same instant: class order 1 to 7 (ORD-2); routing deferred to the settle step once the instant has settled (ORD-3); tie-break by Agent identity or Call arrival index (ORD-4); an arrival exactly at *scheduledClosing* does not occur and one exactly at opening does (ORD-5); a patience expiry cancelled by an answer at the same instant records no abandonment, and a cancelled Event never affects later behavior (ORD-6, FR-015); `seq` is increasing in processing order (ORD-1). Rules that depend on a random Call arrival coinciding with another Event are covered here through the seam (SC-004).
+- [ ] T055 [P] [US4] Statistical tests (tag `statistical`) in `test/statistical/ErlangBTest.java`, `ErlangCTest.java`, `ErlangATest.java`: configure each Scenario described in domain model Section 10 (constant arrival rate, exponential service and patience as applicable, enough Intervals that middle Intervals are steady), run many Replications, compute from Event History with DuckDB the blocking probability (B), probability of waiting and mean Wait Time (C), and abandonment probability (A), and check each middle Interval against the formula value using a Student's t confidence interval (`commons-math3`) as specified in SC-005. Add the reference formulas in `test/statistical/ErlangFormulas.java` with their own known-value unit test `test/unit/ErlangFormulasTest.java`.
+
+### Implementation for User Story 4
+
+- [ ] T056 [US4] Complete `main/engine/ContactCenter.java` (depends on T053, T054): ordering classes 1 to 7 as in data-model.md; the settle step (class 5) that pairs waiting Calls with available Agents once per instant after classes 1 to 4 (ORD-3), FIFO Call and longest-idle Agent selection, Queue capacity check at arrival (class 7) counting only Calls that remain after the settle step has run for earlier instants, abandonment via cancellable entries (class 6, ORD-6), arrivals only in the half-open window (ORD-5). Makes T053 and T054 pass.
+- [ ] T057 [US4] Run `./gradlew statisticalTest` for T055. If agreement fails, find the cause (for example sampling bias, off-by-one Interval boundaries, microsecond rounding) and fix it in `main/` rather than loosening the tolerance. Record in the test class comment the replication counts used.
+
+**Checkpoint**: US1 to US4 pass: the engine's behavior matches the domain model.
+
+---
+
+## Phase 7: User Story 5 - Reject invalid Scenarios before running (Priority: P2)
+
+**Goal**: Every violation of a validation rule is reported before any Replication runs, each naming its rule, what is wrong and what to change.
+
+**Independent Test**: Submit one invalid Scenario per rule; each is rejected with a message naming the rule, and no file is produced.
+
+### Tests for User Story 5 (write first, see fail)
+
+- [ ] T058 [P] [US5] `test/unit/ScenarioValidatorTest.java`: one invalid Scenario per rule in data-model.md section 1 (rules 1 to 7: 8.1 *intervalLength*/*intervalCount* positive and the Day ≤ 24 hours; 8.2 *callVolume* length and non-negative values; 8.4, 8.6 capacity and distribution families and values, `unlimited` only for patience, all values finite; 8.5 unique identities, *skill* > 0, *queues* names the Queue, shift start ≥ opening, shift end > start and ≤ closing; 8.5 Note 2 breaks within the shift, no overlap, `scheduledStart − earlyStartAllowance ≥ scheduledShiftStart`, *duration* > 0, *earlyStartAllowance* ≥ 0; 8.5 Note 3 termination; whole microseconds). For each: the message contains the rule tag, the offending name and a corrective instruction. Also: a valid Scenario passes; an overnight Day (opening 22:00) with a shift start at 02:00 passes; a Scenario with two problems reports both (all violations, not the first); unknown JSON fields and missing required fields are violations.
+- [ ] T059 [P] [US5] `test/scenarios/ValidationBeforeRunTest.java`: an invalid Scenario given to `Ccsim.loadScenario` throws `ScenarioException` listing all violations and writes nothing; no Replication starts (SC-007).
+- [ ] T060 [P] [US5] Extend `test/unit/CliTest.java`: `ccsim validate SCENARIO.json` exits 0 for a valid Scenario and 1 for an invalid one, printing the message format shown in `contracts/engine-interface.md` with no stack trace; `run` on an invalid Scenario exits 1 and writes no files; unreadable file or bad arguments exit 3.
+
+### Implementation for User Story 5
+
+- [ ] T061 [US5] Implement `main/scenario/ScenarioValidator.java` (makes T058 pass; depends on T012, T013, T014): all pre-run checks, each tagged with its rule (for example `[8.5 Note 3]`), collecting every violation. Comparisons on offsets via `SimTime`. Message style: what is wrong and what to do, naming the Queue or Agent identity, as in the example in `contracts/engine-interface.md`.
+- [ ] T062 [US5] Wire the validator into `Ccsim.loadScenario` in `main/Ccsim.java` so it throws one `ScenarioException` with all violations (makes T059 pass), and add the `validate` subcommand and exit code 1 to `main/cli/Main.java` (makes T060 pass). Format the CLI error output as in the contract: `Scenario "<id>" is invalid (<n> problems):` followed by one indented line per violation.
+- [ ] T063 [P] [US5] Add example valid and invalid Scenario JSON files under `src/test/resources/scenarios/` (one valid small day matching the quickstart, one invalid file per rule) and make T058 to T060 read them where convenient.
+
+**Checkpoint**: US5 complete: invalid Scenarios never run.
+
+---
+
+## Phase 8: User Story 6 - Query the Event History for ad hoc metrics (Priority: P2)
+
+**Goal**: Every Baseline Metric of domain model Section 9 can be computed from the Event History files and Scenario with ordinary queries (DuckDB), without the engine.
+
+**Independent Test**: From stored files and the Scenario alone, compute the baseline Call-based and time-based metrics.
+
+### Tests (these are the deliverable: sample queries that must pass)
+
+- [ ] T064 [P] [US6] `test/queries/CallMetricsQueryTest.java`: using small hand-checkable Replications written by the engine, run DuckDB queries for calls received, offered, answered, abandoned and blocked per Interval and for the whole Day; Service Level per Interval; mean Wait Time (arrival to answer) of answered Calls; abandonment and blocking rates; Calls received 08:00 up to 09:00 by `time_of_day`. Assert exact expected values. Read the metric definitions in domain model Section 9 first.
+- [ ] T065 [P] [US6] `test/queries/QueueLengthQueryTest.java`: Queue Length over time from `CC Queued Call`, `CC Routed Call` and abandonment Events (a query that builds the step function and its time-weighted average per Interval).
+- [ ] T066 [P] [US6] `test/queries/AgentStateQueryTest.java`: Agent state durations (Ready, Not Ready, Alerting, Busy, Wrap-up) per Agent and per Interval from the Agent Events plus the Call Events that put an Agent into Alerting, Busy and Wrap-up; occupancy and utilization; shift and break time. Assert totals reconcile with the shift length.
+- [ ] T067 [P] [US6] `test/queries/EnsembleQueryTest.java`: a single DuckDB query across all files in an Ensemble directory (`read_parquet('out/*/rep-*.parquet', filename = true)`, or using the file metadata) that aggregates a metric across Replications, demonstrating that no database or engine is needed (SC-006).
+- [ ] T068 [US6] If any metric in T064 to T067 cannot be computed from the table, adjust the Event History contract and writer minimally (for example an additional column), update `specs/001-core-simulation-engine/contracts/event-history-schema.md` in the same change, and tell the maintainer. The table is intended to be sufficient as designed (data-model.md section 3), so expect no change.
+- [ ] T069 [P] [US6] Add the sample queries as plain `.sql` files under `docs/sample-queries/` (one per metric group, copied from the tests so they cannot drift) and reference them from `README.md`.
+
+**Checkpoint**: All six stories work independently and together.
+
+---
+
+## Phase 9: Polish & Cross-Cutting Concerns
+
+- [ ] T070 [P] Performance check (SC-008, planning-level only): a test or script `test/statistical/TypicalDayPerformanceTest.java` (tag `statistical`) runs 100 Replications of a typical day (one Queue, 100 Agents, 48 half-hour Intervals, about 10,000 Calls) and asserts completion within 10 minutes. Do not optimize unless it fails.
+- [ ] T071 [P] Walk through `specs/001-core-simulation-engine/quickstart.md` end to end on a clean checkout (build, steps 1 to 7). Fix any command, file name or expected output that is wrong, in the code or in the quickstart.
+- [ ] T072 [P] Add the quickstart's example `scenario.json` to the repository at `docs/examples/scenario.json` (one Queue, three Agents, one break, two-hour day in 30-minute Intervals) and check it with `ccsim validate` in a test.
+- [ ] T073 [P] Update `README.md` with build and run instructions and current status. Do not stage `.odt` files.
+- [ ] T074 Review for constitution compliance: section-heading comments in files longer than about 150 lines, no dead code, comments explain why, no suppressed Checkstyle or SpotBugs findings, no stack traces in user-facing output, every user-facing error states what to do next.
+- [ ] T075 Run `./gradlew build` and `./gradlew statisticalTest`; confirm no coverage drop on touched lines and that both pass.
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: none. Start immediately.
+- **Foundational (Phase 2)**: depends on Setup. Blocks all stories.
+- **US1 (Phase 3)**: depends on Foundational. Provides the engine skeleton the other stories refine.
+- **US2 (Phase 4)**: depends on US1 (needs a running engine to compare runs).
+- **US3 (Phase 5)** and **US4 (Phase 6)**: depend on US1. They touch the same files (`ContactCenter.java`, `Staffing.java`, `AgentState.java`), so do them one after the other (US3 then US4) unless two people coordinate. Test files are independent.
+- **US5 (Phase 7)**: depends only on Foundational for the validator itself (T061) and on US1 for wiring (T062); it can run in parallel with US2 to US4.
+- **US6 (Phase 8)**: depends on US1; its queries are most meaningful after US3 and US4, because Agent state and Queue Length depend on the full rules.
+- **Polish (Phase 9)**: after the desired stories.
+
+### Within Each Story
+
+- Tests first, seen to fail, then implementation (deterministic logic); statistical tests after a first implementation runs.
+- Records and interfaces before services; services before the runner; runner before the public API and CLI.
+
+### Task-level notes
+
+- T017 needs T013, T015. T029 needs T016, T017, T028. T035 needs T029, T033, T034, T032. T037 needs T035, T036. T038 needs T037.
+- T051/T052 (US3) and T056 (US4) edit shared engine files: sequence them.
+- T062 needs T061 and T038/T039.
+
+## Parallel Opportunities
+
+- Setup: T003, T004, T005, T006 together after T001 and T002.
+- Foundational tests T007 to T011 together; then T012, T013, T014, T015, T016, T019, T020 together (different files).
+- US1 tests T022 to T027 together; T028, T030, T031, T036, T039 together.
+- US2 tests T040 to T043 together; T045 and T046 together.
+- US3 tests T047 to T050 together. US4 tests T053 to T055 together.
+- US5 tests T058 to T060 and T063 together. US6 T064 to T067 and T069 together.
+- Polish T070 to T073 together.
+
+### Parallel Example: User Story 1 tests
+
+```text
+Task: "Unit test test/unit/PoissonCallSourceTest.java"
+Task: "Unit test test/unit/ParquetEventWriterTest.java"
+Task: "Scenario test test/scenarios/BasicDayTest.java"
+Task: "Property test test/property/LifecycleInvariantsTest.java"
+Task: "Integration test test/scenarios/EnsembleRunTest.java"
+Task: "Integration test test/scenarios/FailureIsolationTest.java"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 only)
+
+1. Phase 1 Setup, Phase 2 Foundational.
+2. Phase 3 US1: Scenario in, Parquet out, coherent lives, failure isolation.
+3. **Stop and validate**: run the quickstart steps 1 and 6; open a file in DuckDB.
+4. Note that US1 rules are baseline only. Do not rely on the output for planning until US3 and US4 are done.
+
+### Incremental Delivery
+
+1. Foundation, then US1 (MVP).
+2. US2 (reproducibility and comparability), since later stories rely on deterministic results to debug.
+3. US3 (staffing), then US4 (queueing, ordering, Erlang validation).
+4. US5 (validation) and US6 (queries) can follow or run in parallel with US3 and US4.
+5. Polish.
+
+Because this is a solo project, work through the phases in order, committing after each task or logical group. Stage files by explicit path.
+
+---
+
+## Notes
+
+- [P] tasks touch different files and have no dependency on incomplete tasks.
+- The domain model governs: where this task list and `docs/domain-model.md` disagree, the domain model is correct.
+- Verify each test fails before implementing.
+- Avoid: vague tasks, same-file conflicts between parallel tasks, loosening statistical tolerances to make a test pass.
