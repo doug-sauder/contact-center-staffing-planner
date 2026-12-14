@@ -1,4 +1,4 @@
-# Contract: Event History file (schema version 1)
+# Contract: Event History file (schema version 0)
 
 One Parquet file per Replication, named `rep-NNNNN.parquet`. The file holds one table, ordered by `seq`, with one row per Event. Meanings of Events and attributes are in `docs/domain-model.md` Section 4 and Section 5.
 
@@ -6,8 +6,9 @@ One Parquet file per Replication, named `rep-NNNNN.parquet`. The file holds one 
 
 | Column | Type | Null when | Meaning |
 |---|---|---|---|
-| `seq` | INT64 | never | Sequence number: unique in the Replication, starting at 1, increasing in processing order (ORD-1). Authoritative for the order of Events at the same instant. |
-| `time` | TIMESTAMP (microseconds, no zone) | never | Simulation Time of the Event as a calendar date and time. |
+| `seq` | INT64 | never | Sequence number: unique in the Replication, starting at 1, increasing in processing order (ORD-1). Authoritative for the order of Events at the same instant (`offset_us` is equal for such Events). |
+| `offset_us` | INT64 | never | Simulation Time of the Event as microseconds since *scheduledOpening*. Use it for ordering by time and for durations. |
+| `time_of_day` | TIME (microseconds, no zone, not UTC-adjusted) | never | Simulation Time of the Event as a local time of day: `(scheduledOpening + offset_us) mod 24 h`. Use it for queries such as 08:00 to 09:00. It wraps at midnight in an overnight Day, so do not order by it. A Day is at most 24 hours, so it is unique from opening to closing; Events in the drain after closing can repeat earlier times of day, so filter on `offset_us` when that matters. |
 | `event` | STRING (dictionary-encoded) | never | The Event name exactly as in the domain model catalog, for example `CC Received Call`. |
 | `actor_type` | STRING | never | `Caller`, `Contact Center`, or `Agent`. |
 | `actor_id` | STRING | never | Identity of the Actor. The Contact Center's identity is the constant `cc`. |
@@ -49,7 +50,7 @@ For Caller Released Call, `agent_id` null together with an earlier CC Blocked Ca
 
 | Key | Value |
 |---|---|
-| `ccsim.schema_version` | `1` |
+| `ccsim.schema_version` | Non-negative integer. Currently `0` (see Versioning). |
 | `ccsim.engine_version` | Engine version string. The only metadata that may differ between two runs with the same Scenario and seed. |
 | `ccsim.scenario_id` | Scenario `id` |
 | `ccsim.scenario` | The full Scenario as JSON (canonical key order) |
@@ -59,4 +60,9 @@ For Caller Released Call, `agent_id` null together with an earlier CC Blocked Ca
 
 ## Versioning
 
-Any change to column names, types, meanings or the Event catalog increments `ccsim.schema_version`. Readers must check it. A new column added at the end with no change to existing meanings is still a new version, so a reader can tell which fields to expect.
+`ccsim.schema_version` is a single non-negative integer, not a semantic version.
+
+- **Version 0 (development).** The format may change at any time without a version bump and without a migration path. Files with version 0 are disposable: regenerate them from the Scenario and seed. Readers may refuse version 0 files written by a different engine version.
+- **Version 1 and later (stable).** The version moves from 0 to 1 when the first release of the simulation engine is finalized. After that, any change to column names, types, meanings or the Event catalog increments the integer. A new column added at the end with no change to existing meanings is still a new version, so a reader can tell which fields to expect.
+
+Readers must check the version and reject values they do not know.

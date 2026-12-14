@@ -36,7 +36,7 @@ Expected: 0 rows differ.
 Copy the Scenario, change only an Agent's shift end or *skill*, and run both with the same seed. Then compare the CC Received Call rows:
 
 ```
-select call_id, time, patience_s, complexity_s, prescribed_alert_time_s, required_wrap_up_time_s
+select call_id, offset_us, patience_s, complexity_s, prescribed_alert_time_s, required_wrap_up_time_s
 from 'out/demo/rep-00000.parquet' where event = 'CC Received Call' order by seq
 ```
 
@@ -51,8 +51,12 @@ With DuckDB, no engine involved:
 select event, count(*) from 'out/demo/rep-00000.parquet'
 where event in ('CC Blocked Call','CC Routed Call','CC Queued Call') group by event;
 
+-- Calls received from 08:00 up to 09:00 (local time of day)
+select count(*) from 'out/demo/rep-00000.parquet'
+where event = 'CC Received Call' and time_of_day >= time '08:00' and time_of_day < time '09:00';
+
 -- Wait Time of answered Calls (arrival to answer)
-select avg(epoch(a.time) - epoch(r.time)) as asa_s
+select avg(a.offset_us - r.offset_us) / 1e6 as asa_s
 from 'out/demo/rep-00000.parquet' r
 join 'out/demo/rep-00000.parquet' a using (call_id)
 where r.event = 'CC Received Call' and a.event = 'Agent Answered Call';

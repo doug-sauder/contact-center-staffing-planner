@@ -11,9 +11,9 @@ A Java library, with a thin command-line wrapper, that takes a Scenario (JSON) a
 The approach, with reasons in [research.md](research.md):
 
 - **Event-driven core.** A priority queue ordered by (instant, class, tie-break, arrival order) implements ORD-1 to ORD-5 directly. Routing is a deferred class-5 step per instant (ORD-3). Cancelled Events are invalidated in place and never recorded (ORD-6).
-- **Integer clock.** Simulation Time is a `long` count of microseconds since *scheduledOpening*, so same-instant ties are exact and results do not vary between machines.
+- **Integer clock.** The engine clock is a `long` *offset*: microseconds since *scheduledOpening*, so same-instant ties are exact and results do not vary between machines. The Event History records the offset (`offset_us`) and the local time of day (`time_of_day`, no date and no zone), so a client can query "08:00 to 09:00" directly. A Day is at most 24 hours, and an overnight Day is allowed.
 - **Seeds and streams.** A Replication's seed derives from the base seed and its index with a fixed mixing function. Inside a Replication, separate random streams serve each Interval's arrivals and each of the four Call attributes. Each Call consumes exactly one draw from each attribute stream, which gives SIM-1, SIM-2 and SIM-3 by construction.
-- **Output.** Events are buffered as primitive column arrays in memory and written once at the end of the Replication, to a temporary name and then renamed, so a failed Replication never leaves a partial file (FR-022).
+- **Output.** Events are buffered as primitive column arrays in memory and written once at the end of the Replication. Buffering is chosen for simplicity (the Parquet writer takes whole columns, and the nullable per-type columns are easiest to build up front) and because the volume is small (roughly 100,000 Events per Replication). The file is written to a temporary name and then renamed, so a failed Replication never leaves a partial file (FR-022); the rename provides this, not the buffering.
 - **Verification.** Rule-by-rule hand-checkable Scenarios, property tests for invariants, and statistical tests against Erlang B, C and A reference formulas (SC-005). Sample metric queries run against the Parquet files with DuckDB, as `docs/product-concept.md` section 7 requires.
 
 ## Technical Context
@@ -28,7 +28,7 @@ The approach, with reasons in [research.md](research.md):
 
 **Static analysis**: Checkstyle, SpotBugs and `-Xlint:all -Werror` run in the build (constitution quality gates).
 
-**Storage**: One Parquet file per Replication under a caller-supplied output directory. No database (docs/product-concept.md 4.1).
+**Storage**: One Parquet file per Replication under a caller-supplied output directory. No database (docs/product-concept.md 4.1). The library trusts its caller and replaces a file of the same name. The CLI protects existing files: `run` refuses a non-empty output directory unless `--force` is given (research R-12).
 
 **Testing**: JUnit 5. Deterministic logic is test-first; stochastic behavior is verified with statistical tests written once a first implementation runs (constitution II).
 
@@ -98,7 +98,7 @@ src/main/java/ccsim/
 │   ├── CallSource.java        # interface: next planned Call
 │   └── PoissonCallSource.java # Poisson arrivals and Call attributes from the streams
 ├── time/
-│   └── SimTime.java           # microsecond clock conversions
+│   └── SimTime.java           # offset and time-of-day conversions
 ├── history/
 │   ├── EventType.java         # Event catalog names and ordering metadata
 │   ├── EventBuffer.java       # primitive column arrays, one row per Event
