@@ -1,6 +1,6 @@
 ---
 title: Domain Model - Contact Center Simulator
-version: 0.1.0
+version: 0.2.0
 status: baseline            # draft | baseline | approved | superseded
 baseline-date: 2026-12-09
 approved-by: null           # set at 1.0.0
@@ -231,9 +231,10 @@ Metrics:
   sometimes subject to a condition. Transitions are specified (§5).
 - **Distribution** - A probability distribution from which the simulation samples
   random values, such as a Caller’s *patience*. Distributions are specified (§8).
-- **Simulation Time** - The model’s clock: the calendar date and time of day in the
-  modeled Contact Center, on which all points in time, such as *arrivedAt*, are
-  recorded. No point in time is earlier than *scheduledOpening*. It is not execution
+- **Simulation Time** - The model’s clock: the time of day in the modeled Contact
+  Center, with no date and no time zone, on which all points in time, such as
+  *arrivedAt*, are recorded. It is also expressed as an *offset* from *scheduledOpening*
+  (§8.1). No point in time is earlier than *scheduledOpening*. It is not execution
   time, which is how long a run takes on a computer.
 - **Scenario** - A complete set of Parameter values that apply to each Replication in an Ensemble.
    “Complete” means the model has no hidden defaults: everything that
@@ -311,8 +312,9 @@ Formal definitions are below:
 
 - **Simulation Time** - The simulation’s clock. The time at which each Event occurred
   in the Event History is taken from Simulation Time, as are Call-related points in
-  time (such as *arrivedAt*). No point in time is earlier than
-  *scheduledOpening*. Simulation Time is not execution time, which is how long a run
+  time (such as *arrivedAt*). It is a time of day with no date and no time zone, and is
+  also expressed as an offset from *scheduledOpening* (§8.1). No point in time is earlier
+  than *scheduledOpening*. Simulation Time is not execution time, which is how long a run
   takes on a computer.
 - **Scenario** - A complete set of Parameter values that apply to each Replication in an
    Ensemble. “Complete” means the model has no hidden defaults: everything that affects
@@ -1246,12 +1248,20 @@ How a Scenario is encoded or submitted is an interface concern (§1.2).
 
 | Parameter | Meaning |
 |---|---|
-| *scheduledOpening* | The date and time of day at which the Contact Center opens. It is also the start of the first Interval. |
+| *scheduledOpening* | The time of day at which the Contact Center opens, with no date and no time zone. It is also the start of the first Interval. |
 | *intervalLength* | The length of each Interval, such as 15 or 30 minutes. |
 | *intervalCount* | The number of Intervals in the open period. |
 
 The *scheduledClosing* is the *scheduledOpening* plus *intervalCount* ×
-*intervalLength*. No Calls arrive after it.
+*intervalLength*. No Calls arrive after it. The *scheduledClosing* may fall after
+midnight (an overnight Day, such as 22:00 to 06:00).
+
+The open period, *intervalCount* × *intervalLength*, is at most 24 hours. Every
+scheduled time in the Scenario (§8.5) is a time of day. Within a Day it denotes the first
+such time at or after *scheduledOpening*, so 02:00 in a Day that opens at 22:00 is after
+midnight. The *offset* of a point in time is its elapsed time since *scheduledOpening*.
+For *scheduledShiftEnd* and *scheduledClosing*, an offset of zero is read as 24 hours. The
+Scenario carries no date, so an Ensemble is not tied to a calendar day.
 
 The *intervalLength* is a parameter, not only a reporting choice, because the arrival
 rate is constant within an Interval (§8.2).
@@ -1261,7 +1271,15 @@ rate is constant within an Interval (§8.2).
 - The point in Simulation Time when a Replication ends can vary, due to the need to
   drain the queue (§6.2) after *scheduledClosing*.
 - Daylight-saving changes are out of scope: Simulation Time runs continuously, with no
-  adjustment for them.
+  adjustment for them. To model a day on which the clocks change, the client shifts the
+  *callVolume* curve instead (for example, so that volume starts to rise at 7:00 or 9:00
+  rather than 8:00).
+- A Day longer than 24 hours is out of scope.
+- A Contact Center that is open 24 hours a day, seven days a week, is out of scope: the
+  model has a *scheduledClosing* and a drain (§6.2), and a Replication starts empty
+  (§11).
+- The drain can run past 24 hours from *scheduledOpening*. A time of day then repeats, so
+  the offset, not the time of day, identifies a point in time unambiguously.
 
 ### 8.2. Demand
 
@@ -1755,6 +1773,11 @@ All breaks are mandatory. The model does not support discretionary breaks.
 
 The simulation supports only the Poisson arrival process for Calls.
 
+Each Replication starts with an empty system at *scheduledOpening*: no Agent is logged in,
+and no Call is waiting or in progress. There is no warm start (a warm-up period or an
+initial state), so a Contact Center that operates around the clock without a closing
+(24x7) is not supported. Neither is a Day longer than 24 hours (§8.1).
+
 Per-Agent Occupancy and Utilization are not computed (§9.3.2).
 
 The parameters *patienceDistribution* (§8.3), *alertTimeDistribution*,
@@ -1799,3 +1822,4 @@ that affect 001; no model changes were made in the final phase of 001.
 | Version | Date       | Status   | Summary                                                                 |
 |---------|------------|----------|-------------------------------------------------------------------------|
 | 0.1.0   | 2026-12-09 | baseline | First canonical revision. Renamed from domain-model-v3.md; v1 and v2 removed. |
+| 0.2.0   | 2026-12-11 | baseline | Simulation Time is a time of day with no date, also expressed as an offset from *scheduledOpening*. A Day is at most 24 hours and may pass midnight. DST, 24x7 operation and warm start are out of scope. |
