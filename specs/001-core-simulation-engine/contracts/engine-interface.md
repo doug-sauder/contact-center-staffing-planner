@@ -20,7 +20,7 @@ RunReport report = Ccsim.runEnsemble(
 |---|---|
 | `Ccsim.loadScenario(Path)` and `Ccsim.loadScenario(String json)` | Reads a Scenario (structure in `scenario.schema.json`), applies every validation rule, and returns an immutable `Scenario` record. On any violation throws `ScenarioException` listing **all** violations. No Replication runs. Unknown fields are a violation. |
 | `Ccsim.runEnsemble(scenario, replications, baseSeed, outputDir)` | Runs Replications 0 to N-1 in order. Writes one file per successful Replication. Continues after a failed Replication. Returns a `RunReport` (see data-model.md section 4). Creates `outputDir` if missing; replaces an existing `rep-NNNNN.parquet` of the same name. |
-| `Ccsim.runReplication(scenario, seed, outputFile)` | Runs one Replication from its seed and writes its file. Used by `runEnsemble` and to rerun a single Replication. Tests use the package-visible overload that also takes a `CallSource` (research R-9). |
+| `Ccsim.runReplication(scenario, seed, outputFile)` | Runs one Replication from its seed and writes its file. Used by `runEnsemble` and to rerun a single Replication. Tests use the overload `runReplication(scenario, seed, callSource, outputFile)`, a public test seam that supplies the planned Calls (research R-9); clients do not need it. |
 
 A `runEnsemble` overload without `baseSeed` picks one, and the report states it so the run can be repeated (spec Assumptions). Library methods are safe to call from several threads for different output directories; a single Ensemble runs its Replications sequentially.
 

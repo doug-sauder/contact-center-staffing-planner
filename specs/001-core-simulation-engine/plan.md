@@ -30,7 +30,7 @@ The approach, with reasons in [research.md](research.md):
 
 **Storage**: One Parquet file per Replication under a caller-supplied output directory. No database (docs/product-concept.md 4.1). The library trusts its caller and replaces a file of the same name. The CLI protects existing files: `run` refuses a non-empty output directory unless `--force` is given (research R-12).
 
-**Testing**: JUnit 5. Deterministic logic is test-first; stochastic behavior is verified with statistical tests written once a first implementation runs (constitution II).
+**Testing**: JUnit 5. Deterministic logic is test-first; stochastic behavior is verified with statistical tests whose expected properties are established independently of the implementation, with justified tolerances (constitution II).
 
 **Target Platform**: macOS and Linux with a Java 25 runtime. No platform-specific code.
 
@@ -49,7 +49,7 @@ The approach, with reasons in [research.md](research.md):
 | Principle | Check | Status |
 |---|---|---|
 | I. Code Quality & Maintainability | Modules each have one named responsibility (see Project Structure). Section-heading comments in longer files. No speculative abstractions: the only extension point is the call source used by tests (R-9). | Pass |
-| II. Test-First Development | Validation, boundary cases, seed reproducibility and every STF, ORD and queueing rule are deterministic and test-first. Erlang comparison (SC-005) and arrival statistics are statistical tests written after a first implementation. Coverage must not drop on touched lines. | Pass |
+| II. Test-First Development | Validation, boundary cases, seed reproducibility and every STF, ORD and queueing rule are deterministic and test-first. Tests verify specified behavior through the public interfaces (`Ccsim`, the CLI, the Parquet files) and the one documented test seam (R-9). Erlang comparison (SC-005) and arrival statistics are statistical tests whose expected values come from theory (Erlang formulas, Poisson and distribution moments), with justified tolerances, and no test depends on a particular pseudo-random sequence. Every functional requirement has at least one automated test (traced in the final task); defect fixes start with a regression test. Line coverage is not a merge gate. | Pass |
 | III. User Experience Consistency | Validation errors name the violated rule (for example `8.5 Note 3`), what is wrong, and what to change; no stack traces for users. Schema version in every file; format changes are versioned. CLI and library use domain terms. | Pass |
 | IV. Performance & Scalability | Performance is a design consideration (primitive column buffers, one write per Replication, independent Replications that can be parallelized later) but nothing is optimized early. Targets are not set beyond SC-008, which is already marked planning-level. | Pass |
 | V. Observability & Simplicity | Structured log records per Ensemble and Replication (inputs, seed, counts, outcome, duration). New dependencies each have a present need (R-1, R-6). No parallelism, plugin system, database or schema-validation library until needed. | Pass |

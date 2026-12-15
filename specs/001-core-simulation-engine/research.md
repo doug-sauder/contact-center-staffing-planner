@@ -59,14 +59,14 @@ Each entry gives the decision, the reason, and what was rejected. No `NEEDS CLAR
 
 ## R-9. Testing seam for coincident Events
 
-- **Decision**: `ReplicationRunner` takes a `CallSource` (an interface that yields the planned Calls in arrival order). The default, `PoissonCallSource`, uses the streams of R-4. Tests pass a fixed list of Calls with explicit arrival instants and attributes. The seam is in package-visible constructors and is not part of the Scenario or the CLI.
+- **Decision**: `ReplicationRunner` takes a `CallSource` (an interface that yields the planned Calls in arrival order). The default, `PoissonCallSource`, uses the streams of R-4. Tests pass a fixed list of Calls with explicit arrival instants and attributes. The seam is a public overload `Ccsim.runReplication(scenario, seed, callSource, outputFile)` (and a matching constructor on `ReplicationRunner`), documented as a test seam. It is public because the tests live in other packages and constitution II asks tests to use stable interfaces. It is not part of the Scenario or the CLI.
 - **Why**: Some rules (ORD-2, ORD-3, ORD-5) concern ties with a random arrival and cannot be produced by seeds on demand. The spec assumes a seam outside the Scenario.
 - **Rejected**: Adding recorded arrivals to the Scenario (out of scope per the spec).
 
 ## R-10. Validation of statistical correctness (SC-005)
 
 - **Decision**: Reference implementations of Erlang B, C and A live in the test sources (Erlang A computed with a numerically stable recursion, checked against a direct summation at small sizes). The validation suite fixes its base seed and, for each metric and middle Interval, compares the formula value to a Student's-t confidence interval across Replications at significance 0.001/K (Bonferroni), then checks that the interval is narrow enough, exactly as SC-005 states. On failure the response follows the spec's Assumptions. These tests carry a JUnit tag `statistical`, so the quick build can skip them and the full build runs them.
-- **Why**: Constitution II requires statistical tests for stochastic behavior, written after a first implementation exists. Commons Math supplies the t quantiles, in test scope only.
+- **Why**: Constitution II requires tests of statistical properties for stochastic behavior, with expected properties established independently of the implementation (here, the Erlang formulas) and justified tolerances (here, the Bonferroni-adjusted significance level). Commons Math supplies the t quantiles, in test scope only.
 
 ## R-11. Logging
 
