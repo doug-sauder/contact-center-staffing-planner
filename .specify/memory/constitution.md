@@ -1,22 +1,24 @@
 <!--
 Sync Impact Report
-Version change: 1.0.0 → 2.0.0
+Version change: 2.0.1 → 3.0.0
 Modified principles:
-  - I. Code Quality & Maintainability → I. Code Quality & Maintainability (expanded: readability
-    over cleverness, section-heading comment guidance added)
-  - II. Test-First Development (NON-NEGOTIABLE) → II. Test-First Development (redefined: strict
-    Red-Green-Refactor now scoped to deterministic logic only; stochastic/simulation behavior is
-    explicitly carved out and instead requires statistical/property-based tests written after a
-    first working implementation exists — a backward-incompatible relaxation of the prior
-    blanket test-first mandate, and the removal of the NON-NEGOTIABLE qualifier)
-  - IV. Performance & Scalability → IV. Performance & Scalability (redefined: removes the prior
-    concrete response-time target (under 2 seconds) and the linear-scaling requirement; performance
-    is now explicitly subordinated to correctness/simplicity early on, with targets deferred to a
-    later, deployment-scenario-specific specification — a backward-incompatible redefinition of
-    what compliance with this principle requires)
+  - II. Test-First Development (redefined: establishes behavioral
+    testing and functional coverage as primary objectives; replaces
+    the mandatory line-coverage merge gate with functional coverage
+    requirements; clarifies the scope of Red-Green-Refactor;
+    refines stochastic testing requirements; adds guidance on
+    regression testing and third-party dependencies)
+Rationale:
+  - Reduce coupling between tests and implementation details.
+  - Preserve freedom to refactor without unnecessary test changes.
+  - Emphasize verification of specified behavior and independently
+    established statistical properties.
+  - Avoid redundant testing of third-party dependencies.
 Added sections: none
 Removed sections: none
-Follow-up TODOs: none
+Follow-up TODOs:
+  - Review existing implementation plans, task lists, and CI
+    configuration for consistency with revised Principle II.
 -->
 
 # Contact Center Staffing Planner Constitution
@@ -40,23 +42,20 @@ costly to diagnose once staffing plans are already in production use. Readable,
 well-sectioned code shortens that diagnosis time.
 
 ### II. Test-First Development
-Tests MUST be written before implementation for deterministic logic: input validation,
-boundary conditions (zero agents, over-capacity, partial shifts, time-zone edges), and
-seed-reproducibility (identical seed and inputs MUST yield identical output). A failing
-test MUST exist and be observed failing before the corresponding code is written
-(Red-Green-Refactor) for this deterministic logic. For stochastic simulation behavior
-(e.g., Monte Carlo output distributions), test-first in the strict sense does not apply,
-since the correct output is not known until a reference implementation exists; these
-MUST instead be verified with statistical/property-based tests — checking convergence,
-expected mean/variance, and distributional properties against tolerance — written once a
-first working implementation exists. No pull request MAY merge with reduced test
-coverage on the lines it touches.
 
-**Rationale**: Staffing outputs directly affect whether a contact center is adequately
-covered; silent regressions in calculation logic translate into real understaffing or
-overstaffing that is expensive to detect after the fact. Deterministic logic can and
-should be specified before it's written; simulation correctness is inherently validated
-against statistical expectations rather than exact pre-known values.
+**Behavioral testing.** Tests MUST verify specified behavior through stable interfaces. Tests SHOULD be independent of implementation details and remain valid when the implementation is refactored without changing specified behavior. Test cases SHOULD be derived from functional requirements, acceptance scenarios, domain invariants, boundary conditions, and failure conditions.
+
+**Deterministic logic.** New or changed deterministic behavior MUST follow Red-Green-Refactor. A corresponding test MUST be written and observed to fail for the expected reason before implementation. This includes input validation, boundary conditions, parameter transformations, and deterministic domain rules.
+
+**Stochastic behavior.** Tests MUST verify relevant statistical properties and domain invariants of simulation outcomes. Expected properties SHOULD be established independently of the implementation. Statistical tests MUST use justified tolerances. Tests MUST NOT depend on particular sequences of pseudo-random values unless explicitly required by the specification.
+
+**Third-party dependencies.** Tests SHOULD verify the application's correct use of third-party dependencies. Tests SHOULD NOT duplicate verification of behavior guaranteed by those dependencies.
+
+**Regression testing.** Defect corrections MUST include a regression test that demonstrates the defect before correction, where reproducible. Behavior-preserving refactoring SHOULD require no changes to existing behavioral tests.
+
+**Coverage.** New or modified functional requirements MUST be covered by automated tests. Pull requests MUST preserve existing coverage of unchanged functional requirements. Code coverage metrics MAY be used to identify potential testing gaps but MUST NOT independently determine merge eligibility.
+
+**Rationale:** Staffing outputs directly affect whether a contact center is adequately covered. Silent regressions in calculation logic can result in costly understaffing or overstaffing. Tests provide an executable specification of expected behavior and should support the independent evolution of the implementation. Simulation correctness requires verification of both deterministic behavior and statistical properties.
 
 ### III. User Experience Consistency
 User-facing interfaces (CLI, API responses, or UI) MUST use consistent terminology,
@@ -124,4 +123,4 @@ new principles or materially expanded guidance, PATCH for clarifications and wor
 All PRs and reviews MUST verify compliance with this constitution; unjustified complexity
 MUST be flagged in review and either justified or removed before merge.
 
-**Version**: 2.0.1 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-09-23
+**Version**: 3.0.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-12-15
