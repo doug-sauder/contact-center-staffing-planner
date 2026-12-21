@@ -76,3 +76,9 @@ logs/
 *.tmp
 *.bak
 tmp/
+
+# --- Java / Gradle ---
+# build/ and out/ are already covered above.
+.gradle/
+# jqwik property-test database (local, regenerated on each run)
+.jqwik-database
