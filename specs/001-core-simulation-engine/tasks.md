@@ -36,12 +36,12 @@ description: "Task list for Core Simulation Engine"
 
 **Purpose**: Gradle project, dependencies, quality gates
 
-- [ ] T001 Create the Gradle (Kotlin DSL) project: `settings.gradle.kts` (root name `ccsim`), `build.gradle.kts`, and the Gradle wrapper pinned to 9.1 or later (JDK 25 support). Set the Java toolchain to 25. Create empty source roots `src/main/java/ccsim/` and `src/test/java/ccsim/` with the package folders from plan.md (`scenario`, `random`, `arrivals`, `time`, `history`, `engine`, `run`, `cli`; tests: `unit`, `scenarios`, `property`, `statistical`, `queries`).
-- [ ] T002 In `build.gradle.kts` add runtime dependencies `org.apache.parquet:parquet-hadoop` (plus the minimal Hadoop client classes it needs), `com.fasterxml.jackson.core:jackson-databind`, `info.picocli:picocli`; and test dependencies JUnit 5, AssertJ, `net.jqwik:jqwik`, `org.duckdb:duckdb_jdbc`, `org.apache.commons:commons-math3`. Use current stable versions that run on Java 25.
-- [ ] T003 [P] In `build.gradle.kts` configure `-Xlint:all -Werror` for `compileJava` and `compileTestJava`, Checkstyle (config in `config/checkstyle/checkstyle.xml`), and SpotBugs, all wired into `check`. No suppressed errors.
-- [ ] T004 [P] In `build.gradle.kts` configure the `test` task to exclude JUnit tag `statistical`, add a `statisticalTest` task that runs only that tag, and configure the shadow/fat-JAR so `./gradlew build` produces a runnable `build/libs/ccsim.jar` with `ccsim.cli.Main` as main class. Add a placeholder `Main` class if needed so the JAR builds.
-- [ ] T005 [P] Add a CI workflow `.github/workflows/build.yml` that runs `./gradlew build` on JDK 25 (compile with warnings as errors, Checkstyle, SpotBugs, tests excluding `statistical`).
-- [ ] T006 [P] Add `.gitignore` entries for `build/`, `.gradle/`, `out/` (keep existing entries; `.odt` files must stay uncommitted).
+- [X] T001 Create the Gradle (Kotlin DSL) project: `settings.gradle.kts` (root name `ccsim`), `build.gradle.kts`, and the Gradle wrapper pinned to 9.1 or later (JDK 25 support). Set the Java toolchain to 25. Create empty source roots `src/main/java/ccsim/` and `src/test/java/ccsim/` with the package folders from plan.md (`scenario`, `random`, `arrivals`, `time`, `history`, `engine`, `run`, `cli`; tests: `unit`, `scenarios`, `property`, `statistical`, `queries`).
+- [X] T002 In `build.gradle.kts` add runtime dependencies `org.apache.parquet:parquet-hadoop` (plus the minimal Hadoop client classes it needs), `com.fasterxml.jackson.core:jackson-databind`, `info.picocli:picocli`; and test dependencies JUnit 5, AssertJ, `net.jqwik:jqwik`, `org.duckdb:duckdb_jdbc`, `org.apache.commons:commons-math3`. Use current stable versions that run on Java 25.
+- [X] T003 [P] In `build.gradle.kts` configure `-Xlint:all -Werror` for `compileJava` and `compileTestJava`, Checkstyle (config in `config/checkstyle/checkstyle.xml`), and SpotBugs, all wired into `check`. No suppressed errors.
+- [X] T004 [P] In `build.gradle.kts` configure the `test` task to exclude JUnit tag `statistical`, add a `statisticalTest` task that runs only that tag, and configure the shadow/fat-JAR so `./gradlew build` produces a runnable `build/libs/ccsim.jar` with `ccsim.cli.Main` as main class. Add a placeholder `Main` class if needed so the JAR builds.
+- [X] T005 [P] Add a CI workflow `.github/workflows/build.yml` that runs `./gradlew build` on JDK 25 (compile with warnings as errors, Checkstyle, SpotBugs, tests excluding `statistical`).
+- [X] T006 [P] Add `.gitignore` entries for `build/`, `.gradle/`, `out/` (keep existing entries; `.odt` files must stay uncommitted).
 
 ---
 
