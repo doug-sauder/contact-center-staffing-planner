@@ -31,17 +31,37 @@ each Scenario runs many times with different random values.
 
 ## Status
 
-Early stage. The domain model is written, defining the entities, events, state machines,
-and metric definitions that the implementation will follow.
+MVP (minimum viable product) is in progress.
+
+The domain model document is written and approved. This document defines the entities,
+events, state machines, and metric definitions that the implementation will follow.
 
 - [Domain model](docs/domain-model.md)
 
 The project uses [Spec-Kit](https://github.com/github/spec-kit) for spec-driven
-development: feature specs, plans, and tasks are derived from the domain model. The
-[feature spec](specs/001-core-simulation-engine/spec.md) is ready and the plan documents
-are in review. Current development work is on the `001-core-simulation-engine` feature
-branch; its Spec-Kit documents live in
-[specs/001-core-simulation-engine](specs/001-core-simulation-engine).
+development. Feature specs, plans, and tasks are derived from the domain model. The
+following
+[steps](https://github.com/github/spec-kit/blob/main/docs/quickstart.md#recommended-process)
+are completed:
+
+1. `speckit-constitution` - Constitution is created with full human review and revision.
+2. `speckit-specify` - The specification document
+   [spec.md](specs/001-core-simulation-engine/spec.md) generated with full human review
+   and revision.
+3. `speckit-clarify` - Human/AI conversation to resolve ambiguities. (Most ambiguities
+   clarified through the domain model.)
+4. `speckit-plan` - Technical decisions that affect implementation. Project will use
+   Java 25 and other components of a modern Java toolchain such as Gradle.
+5. `speckit-tasks` - [tasks.md](specs/001-core-simulation-engine/tasks.md) generated
+   with full human review and revision.
+6. `speckit-analyze` - AI-led review and report. Human review of the findings. Final
+   changes before coding phase (implementation).
+
+Incremental implementation (`speckit-implement`) in progress.
+
+Current development work is on the `001-core-simulation-engine` feature branch. Spec-Kit
+documents live in [specs/001-core-simulation-engine](specs/001-core-simulation-engine)
+subdirectory.
 
 ## Scope
 
