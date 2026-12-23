@@ -3,6 +3,7 @@ package ccsim.unit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ccsim.random.SeedDerivation;
+import ccsim.testing.Covers;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -16,22 +17,39 @@ class SeedDerivationTest {
         SeedDerivation.WRAP_UP_TIME_STREAM,
     };
 
+    /**
+     * The seed of a Replication depends only on the base seed and the Replication index, so a Replication
+     * can be rerun on its own and gives the same result.
+     */
+    @Covers({"FR-005", "FR-006", "SIM-1"})
     @Test
     void replicationSeedIsPureFunctionOfBaseSeedAndIndex() {
         assertThat(SeedDerivation.replicationSeed(42L, 7)).isEqualTo(SeedDerivation.replicationSeed(42L, 7));
         assertThat(SeedDerivation.replicationSeed(0L, 0)).isEqualTo(SeedDerivation.replicationSeed(0L, 0));
     }
 
+    /**
+     * Two Replications of the same Ensemble get different seeds, so they are not copies of each other.
+     */
+    @Covers({"FR-005", "FR-008"})
     @Test
     void differentIndicesGiveDifferentSeeds() {
         assertThat(SeedDerivation.replicationSeed(42L, 1)).isNotEqualTo(SeedDerivation.replicationSeed(42L, 2));
     }
 
+    /**
+     * Two Ensembles with different base seeds get different seeds for the same Replication index.
+     */
+    @Covers({"FR-005"})
     @Test
     void differentBaseSeedsGiveDifferentSeeds() {
         assertThat(SeedDerivation.replicationSeed(1L, 1)).isNotEqualTo(SeedDerivation.replicationSeed(2L, 1));
     }
 
+    /**
+     * Across 20 base seeds and 500 Replication indices, no two Replications get the same seed.
+     */
+    @Covers({"FR-005", "FR-008"})
     @Test
     void noReplicationSeedCollisionsAcrossASample() {
         Set<Long> seen = new HashSet<>();
@@ -44,6 +62,11 @@ class SeedDerivationTest {
         }
     }
 
+    /**
+     * The seed of a named random stream depends only on the Replication seed and the stream, so the same
+     * Replication always draws the same numbers.
+     */
+    @Covers({"FR-006", "SIM-1", "SIM-2", "FR-007"})
     @Test
     void streamSeedIsPureFunctionOfReplicationSeedAndStream() {
         long seed = SeedDerivation.replicationSeed(42L, 3);
@@ -54,6 +77,11 @@ class SeedDerivationTest {
                 .isEqualTo(SeedDerivation.streamSeed(seed, SeedDerivation.arrivalStream(5)));
     }
 
+    /**
+     * The stream identifiers (per-Interval arrivals, and one stream per Call attribute) are all different,
+     * so no two uses of randomness share a stream.
+     */
+    @Covers({"FR-016", "FR-007"})
     @Test
     void streamIdentifiersAreDistinct() {
         Set<Long> ids = new HashSet<>();
@@ -67,6 +95,11 @@ class SeedDerivationTest {
         }
     }
 
+    /**
+     * Within one Replication, every stream gets a different seed, so Call attributes and arrivals are
+     * independent of each other.
+     */
+    @Covers({"FR-016", "FR-007"})
     @Test
     void streamSeedsWithinAReplicationAreDistinct() {
         long seed = SeedDerivation.replicationSeed(42L, 1);
@@ -79,6 +112,11 @@ class SeedDerivationTest {
         }
     }
 
+    /**
+     * Across 200 Replications and all streams, no two streams get the same seed, so Replications are
+     * independent of each other.
+     */
+    @Covers({"FR-008", "FR-016"})
     @Test
     void noStreamSeedCollisionsAcrossReplicationsAndStreams() {
         Set<Long> seen = new HashSet<>();
@@ -97,6 +135,11 @@ class SeedDerivationTest {
         assertThat(seen).hasSize(expected);
     }
 
+    /**
+     * The same named stream in two different Replications gets different seeds, so Replications do not
+     * repeat each other's Calls.
+     */
+    @Covers({"FR-008", "FR-005"})
     @Test
     void sameStreamInDifferentReplicationsGivesDifferentSeeds() {
         long a = SeedDerivation.replicationSeed(42L, 1);

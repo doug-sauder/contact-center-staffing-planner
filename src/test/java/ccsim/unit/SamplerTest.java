@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import ccsim.random.NormalQuantile;
 import ccsim.random.Sampler;
 import ccsim.scenario.Distribution;
+import ccsim.testing.Covers;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,11 @@ class SamplerTest {
         return (bits + 0.5) / TWO_53;
     }
 
+    /**
+     * Every distribution family, including Constant and Unlimited, uses exactly one random draw per value,
+     * so a Call's other attributes stay aligned when a distribution changes.
+     */
+    @Covers({"SIM-3", "FR-016"})
     @Test
     void everyFamilyConsumesExactlyOneUniformPerValue() {
         Distribution[] all = {
@@ -66,18 +72,31 @@ class SamplerTest {
         }
     }
 
+    /**
+     * A Constant distribution returns its value, converted from seconds to microseconds.
+     */
+    @Covers({"FR-004", "§8.6"})
     @Test
     void constantReturnsItsValueInMicroseconds() {
         assertThat(Sampler.sampleMicros(new Distribution.Constant(12.5), drawing(1L << 40))).isEqualTo(12_500_000.0);
         assertThat(Sampler.sampleMicros(new Distribution.Constant(0), drawing(5))).isZero();
     }
 
+    /**
+     * A Constant distribution gives the same value whatever the random draw is.
+     */
+    @Covers({"FR-004"})
     @Test
     void constantIgnoresTheDraw() {
         Distribution d = new Distribution.Constant(7);
         assertThat(Sampler.sampleMicros(d, drawing(0))).isEqualTo(Sampler.sampleMicros(d, drawing((1L << 53) - 1)));
     }
 
+    /**
+     * An Exponential value is the negative mean times ln(1-u), where u is the draw, rounded to a whole
+     * microsecond.
+     */
+    @Covers({"FR-004", "§8.6"})
     @Test
     void exponentialIsMinusMeanTimesLogOneMinusU() {
         double mean = 120.0;
@@ -90,6 +109,10 @@ class SamplerTest {
         }
     }
 
+    /**
+     * For an Exponential distribution, a draw just above one half gives mean times ln 2, the known median.
+     */
+    @Covers({"FR-004"})
     @Test
     void exponentialMedianIsMeanTimesLnTwo() {
         // u just above one half: bits = 2^52 gives u = 0.5 + 2^-54
@@ -97,6 +120,11 @@ class SamplerTest {
         assertThat(micros / 1_000_000.0).isCloseTo(100 * Math.log(2.0), within(1e-5));
     }
 
+    /**
+     * A Lognormal value follows from the mean and standard deviation given in the Scenario (not the
+     * parameters of the underlying normal).
+     */
+    @Covers({"FR-004", "§8.6"})
     @Test
     void lognormalIsBuiltFromMeanAndStandardDeviation() {
         double mean = 180.0;
@@ -112,6 +140,11 @@ class SamplerTest {
         }
     }
 
+    /**
+     * For a Lognormal distribution, a draw just above one half gives the known median, checked without the
+     * quantile helper.
+     */
+    @Covers({"FR-004"})
     @Test
     void lognormalMedianIsExpMu() {
         // Independent of NormalQuantile: u = 0.5 + tiny gives z about 0, so the value is exp(mu).
@@ -123,6 +156,10 @@ class SamplerTest {
         assertThat(micros / 1_000_000.0).isCloseTo(median, within(1e-4));
     }
 
+    /**
+     * A Lognormal distribution with standard deviation 0 always gives its mean.
+     */
+    @Covers({"FR-004", "§8.6"})
     @Test
     void lognormalWithZeroStandardDeviationIsTheConstantMean() {
         for (long bits : new long[] {0L, 1L << 30, 1L << 52, (1L << 53) - 1}) {
@@ -132,11 +169,20 @@ class SamplerTest {
         }
     }
 
+    /**
+     * An Unlimited value (allowed for patience only) is positive infinity.
+     */
+    @Covers({"FR-004", "§8.6"})
     @Test
     void unlimitedIsPositiveInfinity() {
         assertThat(Sampler.sampleMicros(new Distribution.Unlimited(), drawing(77))).isEqualTo(Double.POSITIVE_INFINITY);
     }
 
+    /**
+     * Every sampled finite duration is non-negative and a whole number of microseconds, as the Event
+     * History requires.
+     */
+    @Covers({"FR-018", "FR-004"})
     @Test
     void finiteDurationsAreWholeMicroseconds() {
         SplittableRandom rng = new SplittableRandom(2024);
@@ -154,12 +200,21 @@ class SamplerTest {
         }
     }
 
+    /**
+     * The same generator state always gives the same sampled value, so a Replication can be repeated.
+     */
+    @Covers({"FR-006", "SIM-1"})
     @Test
     void sameGeneratorStateGivesSameValue() {
         Distribution d = new Distribution.Exponential(50);
-        assertThat(Sampler.sampleMicros(d, new SplittableRandom(9))).isEqualTo(Sampler.sampleMicros(d, new SplittableRandom(9)));
+        assertThat(Sampler.sampleMicros(d, new SplittableRandom(9)))
+                .isEqualTo(Sampler.sampleMicros(d, new SplittableRandom(9)));
     }
 
+    /**
+     * The uniform draw is never exactly 0 or 1, so the inverse CDF is always finite.
+     */
+    @Covers({"FR-004"})
     @Test
     void uniformIsStrictlyInsideTheOpenUnitInterval() {
         assertThat(Sampler.uniform(new Scripted(0L))).isGreaterThan(0.0).isEqualTo(uniform(0));

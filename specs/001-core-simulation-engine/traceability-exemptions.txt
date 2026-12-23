@@ -1,0 +1,3 @@
+# Requirements that no automated test can verify, so that `traceabilityReport -PstrictCoverage`
+# does not count them as gaps. One per line: <identifier> | <why no test can verify it>.
+# Every entry needs a reason; an unknown identifier fails the build. Review this file with the matrix.

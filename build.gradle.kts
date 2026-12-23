@@ -105,3 +105,7 @@ tasks.jar {
 tasks.assemble {
     dependsOn(tasks.shadowJar)
 }
+
+// --- Traceability: every test names the requirements it covers (see gradle/traceability.gradle.kts) ---
+
+apply(from = "gradle/traceability.gradle.kts")
